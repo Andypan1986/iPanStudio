@@ -25,6 +25,8 @@ projects/*/renders/*.mov
 projects/*/renders/*.webm
 projects/*/audio/*.wav
 projects/*/audio/*.mp3
+projects/*/audio/scenes/
+projects/*/audio/concat.txt
 projects/*/temp/
 vault/assets/bgm/*.mp3
 vault/assets/bgm/*.wav

@@ -4,7 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const REPO_ROOT = path.resolve(__dirname, '../../..');
+export const REPO_ROOT = path.resolve(__dirname, '../../../..');
 export const PROJECTS_DIR = path.join(REPO_ROOT, 'projects');
 export const VAULT_DIR = path.join(REPO_ROOT, 'vault');
 export const PYTHON_EXE = (() => {
