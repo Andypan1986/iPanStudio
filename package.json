@@ -1,0 +1,25 @@
+{
+  "name": "ipanstudio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "iPanStudio — All-in-One Open-Source AI Video Auto-Editing Workbench (60fps Remotion, Voice Clone, Viral Radar & Hero Cover Studio)",
+  "workspaces": [
+    "packages/remotion-engine",
+    "apps/server",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,magenta \"npm run dev -w apps/server\" \"npm run dev -w apps/web\"",
+    "dev:server": "npm run dev -w apps/server",
+    "dev:web": "npm run dev -w apps/web",
+    "studio:remotion": "npm run studio -w packages/remotion-engine",
+    "build": "npm run build -w apps/web && npm run build -w apps/server",
+    "render:demo": "node packages/remotion-engine/scripts/render.mjs --project projects/demo-welcome"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

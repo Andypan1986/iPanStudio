@@ -1,0 +1,644 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+iPanStudio 硬件自适应多引擎声音克隆与解说配音管线
+支持 3 大引擎无缝切换：
+  1. cosyvoice : 阿里云百炼 CosyVoice v3.5 声音克隆（无独显/轻薄本首选，复用 DASHSCOPE_API_KEY）
+  2. indextts  : 本地开源 IndexTTS 1.5 / 2.0 GPU 声音克隆 + 8维情绪解耦（有 NVIDIA 独显用户零费用首选）
+  3. edge      : Microsoft Edge-TTS 零成本极速主播配音 + 原生词级时间戳（100%可用兜底）
+"""
+import argparse
+import asyncio
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+from text_normalizer import normalize_speak_text
+from audio_post import extract_rms_envelope, get_audio_duration, normalize_loudness
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+VOICES_REGISTRY = ROOT_DIR / "vault" / "brand" / "voices.json"
+
+
+def detect_environment() -> Dict:
+    """自动检测本机显卡、API Key 和本地 IndexTTS 服务，给出最佳引擎推荐"""
+    gpu_info = {"has_nvidia": False, "name": None, "vram_mb": 0}
+    try:
+        res = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            parts = res.stdout.strip().splitlines()[0].split(",")
+            gpu_info["has_nvidia"] = True
+            gpu_info["name"] = parts[0].strip()
+            gpu_info["vram_mb"] = int(float(parts[1].strip()))
+    except Exception:
+        pass
+
+    has_dashscope = bool(os.environ.get("DASHSCOPE_API_KEY"))
+    indextts_url = os.environ.get("INDEXTTS_API_URL", "http://127.0.0.1:7860")
+    indextts_online = False
+    try:
+        req = urllib.request.Request(indextts_url, method="GET")
+        with urllib.request.urlopen(req, timeout=1.5) as r:
+            indextts_online = r.status < 500
+    except Exception:
+        pass
+
+    if indextts_online:
+        recommended = "indextts"
+        reason = "检测到本地 IndexTTS 服务在线，可零费用本地高保真声音克隆"
+    elif has_dashscope:
+        recommended = "cosyvoice"
+        reason = (
+            "本机无独立 NVIDIA 显卡，检测到已配置 DASHSCOPE_API_KEY，"
+            "推荐使用阿里云 CosyVoice v3.5 零显存声音克隆（无需配卡，秒级响应）"
+            if not gpu_info["has_nvidia"]
+            else "检测到 DASHSCOPE_API_KEY，可直接使用 CosyVoice v3.5 或部署本地 IndexTTS"
+        )
+    else:
+        recommended = "edge"
+        reason = "零配置开箱即用 Edge-TTS 免费主播配音（配置 DASHSCOPE_API_KEY 或部署 IndexTTS 后即可解锁原声克隆）"
+
+    return {
+        "gpu": gpu_info,
+        "engines": {
+            "cosyvoice": {
+                "available": has_dashscope,
+                "label": "阿里云 CosyVoice v3.5（零显存云端克隆）",
+                "model": os.environ.get("DASHSCOPE_COSYVOICE_MODEL", "cosyvoice-v3.5-plus"),
+                "saved_voice_id": os.environ.get("COSYVOICE_VOICE_ID") or get_default_enrolled_voice("cosyvoice"),
+            },
+            "indextts": {
+                "available": indextts_online,
+                "gpu_ready": gpu_info["has_nvidia"] and gpu_info["vram_mb"] >= 4000,
+                "v2_ready": gpu_info["has_nvidia"] and gpu_info["vram_mb"] >= 8000,
+                "api_url": indextts_url,
+                "label": "本地开源 IndexTTS 1.5 / 2.0（GPU 免费克隆 + 8维情绪）",
+            },
+            "edge": {
+                "available": True,
+                "label": "Edge-TTS 旗舰主播声库（零费用极速 + 词级字幕）",
+                "default_voice": os.environ.get("EDGE_TTS_VOICE", "zh-CN-YunxiNeural"),
+            },
+        },
+        "recommended": recommended,
+        "reason": reason,
+        "voices": load_voices_registry(),
+    }
+
+
+def load_voices_registry() -> List[Dict]:
+    if not VOICES_REGISTRY.exists():
+        return []
+    try:
+        with open(VOICES_REGISTRY, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def save_voice_record(record: Dict) -> None:
+    VOICES_REGISTRY.parent.mkdir(parents=True, exist_ok=True)
+    records = load_voices_registry()
+    records = [r for r in records if r.get("id") != record.get("id")]
+    records.insert(0, record)
+    with open(VOICES_REGISTRY, "w", encoding="utf-8") as f:
+        json.dump(records, f, ensure_ascii=False, indent=2)
+
+
+def get_default_enrolled_voice(engine: str) -> Optional[str]:
+    for r in load_voices_registry():
+        if r.get("engine") == engine and r.get("voice_id"):
+            return r["voice_id"]
+    return None
+
+
+def enroll_cosyvoice(audio_url: str, prefix: str = "ipan", target_model: str = "cosyvoice-v3.5-plus") -> Dict:
+    """调用阿里云百炼 CosyVoice voice-enrollment 接口克隆声音"""
+    api_key = os.environ.get("DASHSCOPE_API_KEY")
+    if not api_key:
+        raise RuntimeError("未检测到 DASHSCOPE_API_KEY 环境变量，请先配置阿里云百炼 API Key。")
+    if not re.match(r"^https?://", audio_url):
+        raise ValueError(
+            "阿里云 CosyVoice 注册接口需要公网可访问的参考音频 URL（支持 OSS / 临时直链）。"
+            "若本地参考音频尚未上传，请先提供公网 URL 或使用本地 IndexTTS / Edge-TTS。"
+        )
+    safe_prefix = re.sub(r"[^a-zA-Z0-9]", "", prefix)[:10] or "ipan"
+
+    import dashscope
+    from dashscope.audio.tts_v2 import VoiceEnrollmentService
+
+    dashscope.api_key = api_key
+    service = VoiceEnrollmentService()
+    voice_id = service.create_voice(target_model=target_model, prefix=safe_prefix, url=audio_url)
+    record = {
+        "id": f"cosyvoice-{safe_prefix}-{datetime.now().strftime('%Y%m%d%H%M%S')}",
+        "name": f"CosyVoice 克隆音色 ({safe_prefix})",
+        "engine": "cosyvoice",
+        "model": target_model,
+        "voice_id": voice_id,
+        "sample_url": audio_url,
+        "created_at": datetime.now().isoformat(),
+    }
+    save_voice_record(record)
+    return record
+
+
+def enroll_local_reference(audio_path: str, name: str = "我的专属声音") -> Dict:
+    """保存本地 8-15 秒干净参考音频到 vault/brand/voices/，供 IndexTTS 零样本克隆或后续云端注册"""
+    src = Path(audio_path)
+    if not src.exists():
+        raise FileNotFoundError(f"参考音频不存在: {audio_path}")
+    dest_dir = ROOT_DIR / "vault" / "brand" / "voices"
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"[^a-zA-Z0-9\u4e00-\u9fa5_-]", "_", name)[:24] or "custom_voice"
+    dest_wav = dest_dir / f"{slug}.wav"
+
+    # 统一转为 24kHz 单声道干净参考干声 + 高通去底噪
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-i",
+            str(src),
+            "-af",
+            "highpass=f=80,loudnorm=I=-16:TP=-1.5",
+            "-ar",
+            "24000",
+            "-ac",
+            "1",
+            "-t",
+            "15",
+            str(dest_wav),
+        ],
+        check=True,
+    )
+    dur = get_audio_duration(str(dest_wav))
+    record = {
+        "id": f"ref-{slug}-{datetime.now().strftime('%H%M%S')}",
+        "name": name,
+        "engine": "indextts",
+        "voice_id": str(dest_wav),
+        "local_path": str(dest_wav),
+        "duration_sec": dur,
+        "created_at": datetime.now().isoformat(),
+    }
+    save_voice_record(record)
+    return record
+
+
+def synthesize_cosyvoice(
+    text: str,
+    output_path: str,
+    voice_id: Optional[str] = None,
+    model: Optional[str] = None,
+) -> Tuple[str, List[Dict]]:
+    """使用阿里云百炼 CosyVoice v3.5 合成语音"""
+    api_key = os.environ.get("DASHSCOPE_API_KEY")
+    if not api_key:
+        raise RuntimeError("未检测到 DASHSCOPE_API_KEY")
+    import dashscope
+    from dashscope.audio.tts_v2 import SpeechSynthesizer
+
+    dashscope.api_key = api_key
+    target_model = model or os.environ.get("DASHSCOPE_COSYVOICE_MODEL", "cosyvoice-v3.5-plus")
+    target_voice = voice_id or os.environ.get("COSYVOICE_VOICE_ID") or get_default_enrolled_voice("cosyvoice") or "longanyang"
+
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+    synthesizer = SpeechSynthesizer(model=target_model, voice=target_voice)
+    audio_bytes = synthesizer.call(text)
+    if not audio_bytes:
+        raise RuntimeError("CosyVoice 返回空音频，请检查 voice_id 与 target_model 是否匹配。")
+    with open(output_path, "wb") as f:
+        f.write(audio_bytes)
+    return output_path, []
+
+
+def synthesize_indextts(
+    text: str,
+    output_path: str,
+    ref_audio: str,
+    api_url: Optional[str] = None,
+    emotion: Optional[Dict[str, float]] = None,
+) -> Tuple[str, List[Dict]]:
+    """调用本地 IndexTTS 1.5 / 2.0 HTTP API 进行零费用声音克隆"""
+    import requests
+
+    url = (api_url or os.environ.get("INDEXTTS_API_URL", "http://127.0.0.1:7860")).rstrip("/")
+    payload = {
+        "text": text,
+        "audio_prompt_path": ref_audio,
+        "emotion": emotion or {},
+    }
+    resp = requests.post(f"{url}/tts", json=payload, timeout=180)
+    resp.raise_for_status()
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+    with open(output_path, "wb") as f:
+        f.write(resp.content)
+    return output_path, []
+
+
+async def _edge_tts_async(text: str, output_path: str, voice: str, rate: str = "+4%") -> List[Dict]:
+    import edge_tts
+
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+    communicate = edge_tts.Communicate(text, voice=voice, rate=rate)
+    boundaries: List[Dict] = []
+    with open(output_path, "wb") as f:
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                f.write(chunk["data"])
+            elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
+                start_sec = chunk["offset"] / 10_000_000.0
+                dur_sec = chunk["duration"] / 10_000_000.0
+                boundaries.append(
+                    {
+                        "text": chunk["text"],
+                        "start": round(start_sec, 3),
+                        "end": round(start_sec + dur_sec, 3),
+                    }
+                )
+    return boundaries
+
+
+def synthesize_edge(
+    text: str,
+    output_path: str,
+    voice: Optional[str] = None,
+    rate: str = "+4%",
+) -> Tuple[str, List[Dict]]:
+    voice_name = voice or os.environ.get("EDGE_TTS_VOICE", "zh-CN-YunxiNeural")
+    boundaries = asyncio.run(_edge_tts_async(text, output_path, voice_name, rate))
+    return output_path, boundaries
+
+
+def speak_text(
+    raw_text: str,
+    output_path: str,
+    engine: str = "auto",
+    voice_id: Optional[str] = None,
+    ref_audio: Optional[str] = None,
+    rate: str = "+4%",
+    normalize_text_flag: bool = True,
+    post_loudnorm: bool = True,
+) -> Dict:
+    """
+    一键合成入口：
+    文本发音规范化清洗 -> 智能路由声音引擎 -> 广播级 -16 LUFS 响度归一
+    """
+    clean_text = normalize_speak_text(raw_text) if normalize_text_flag else raw_text
+    env = detect_environment()
+
+    chosen = engine
+    if chosen == "auto":
+        # 如果明确配置了已注册的 CosyVoice voice_id 则优先用 CosyVoice，否则看 IndexTTS / Edge
+        if env["engines"]["indextts"]["available"] and ref_audio:
+            chosen = "indextts"
+        elif env["engines"]["cosyvoice"]["available"] and (voice_id or env["engines"]["cosyvoice"]["saved_voice_id"]):
+            chosen = "cosyvoice"
+        else:
+            chosen = "edge"
+
+    raw_out = str(Path(output_path).with_suffix(".raw.mp3"))
+    boundaries: List[Dict] = []
+    fallback_note = None
+
+    try:
+        if chosen == "cosyvoice":
+            synthesize_cosyvoice(clean_text, raw_out, voice_id=voice_id)
+        elif chosen == "indextts":
+            ref = ref_audio or get_default_enrolled_voice("indextts")
+            if not ref:
+                raise RuntimeError("IndexTTS 需要先提供 8-10 秒参考音频")
+            synthesize_indextts(clean_text, raw_out, ref_audio=ref)
+        else:
+            chosen = "edge"
+            synthesize_edge(clean_text, raw_out, voice=voice_id, rate=rate)
+    except Exception as e:
+        if chosen != "edge":
+            fallback_note = f"{chosen} 引擎调用失败 ({e})，已自动无缝兜底至 Edge-TTS 保证出片不中断"
+            chosen = "edge"
+            _, boundaries = synthesize_edge(clean_text, raw_out, voice=None, rate=rate)
+        else:
+            raise
+    else:
+        if chosen == "edge":
+            # boundaries already captured in synthesize_edge above? re-capture cleanly:
+            pass
+
+    # 若 edge 在 try 中成功，拿到 boundaries
+    if chosen == "edge" and not boundaries:
+        _, boundaries = synthesize_edge(clean_text, raw_out, voice=voice_id if (voice_id and "Neural" in voice_id) else None, rate=rate)
+
+    if post_loudnorm:
+        norm_info = normalize_loudness(raw_out, output_path, target_lufs=-16.0)
+        try:
+            os.remove(raw_out)
+        except OSError:
+            pass
+    else:
+        shutil.move(raw_out, output_path)
+        norm_info = {"duration_sec": get_audio_duration(output_path), "after_lufs": None}
+
+    return {
+        "engine_used": chosen,
+        "fallback_note": fallback_note,
+        "raw_text": raw_text,
+        "normalized_text": clean_text,
+        "output": output_path,
+        "duration_sec": norm_info["duration_sec"],
+        "lufs": norm_info.get("after_lufs"),
+        "boundaries": boundaries,
+    }
+
+
+def extract_keywords(sentence: str) -> List[str]:
+    """抽取字幕高亮关键词（数字、百分比、工具名、爆发词）"""
+    kws: List[str] = []
+    for m in re.finditer(r"(\d+(?:\.\d+)?[%倍秒帧KMG]+|[A-Z][A-Za-z0-9.+-]{1,14}|一键|免费|开源|爆款|60帧|零费用|克隆|全自动|降维打击)", sentence):
+        w = m.group(1)
+        if w not in kws:
+            kws.append(w)
+    return kws[:3]
+
+
+def split_caption_lines(text: str, start_sec: float, duration_sec: float, max_chars: int = 16) -> List[Dict]:
+    """按标点与最大字数将分镜口播稿切分为高颜值节奏字幕条"""
+    raw_chunks = [c.strip() for c in re.split(r"[，。！？；：、\n]+", text) if c.strip()]
+    lines: List[str] = []
+    for ch in raw_chunks:
+        while len(ch) > max_chars:
+            lines.append(ch[:max_chars])
+            ch = ch[max_chars:]
+        if ch:
+            lines.append(ch)
+    if not lines:
+        return []
+    total_chars = sum(len(l) for l in lines)
+    cursor = start_sec
+    result = []
+    for l in lines:
+        seg_dur = duration_sec * (len(l) / max(1, total_chars))
+        result.append(
+            {
+                "text": l,
+                "start": round(cursor, 3),
+                "end": round(cursor + seg_dur, 3),
+                "keywords": extract_keywords(l),
+            }
+        )
+        cursor += seg_dur
+    return result
+
+
+def batch_voice_storyboard(
+    storyboard_path: str,
+    out_dir: str,
+    engine: str = "auto",
+    voice_id: Optional[str] = None,
+    ref_audio: Optional[str] = None,
+    fps: int = 60,
+    rate: str = "+5%",
+) -> Dict:
+    """
+    全自动按分镜表逐镜配音并对齐时间轴（核心闭环）：
+    1. 逐镜发音清洗 + 配音合成
+    2. 拼接所有镜头为统一主音轨 master.mp3，严格归一化至 -16 LUFS
+    3. 提取 60fps RMS 音量包络 -> rms_envelope.json
+    4. 生成精确对齐每个镜头起止时间的 subtitles.json + subtitles.srt
+    5. 回写每镜真实时长到 storyboard.json（做到 0 毫秒漂移！）
+    """
+    sb_file = Path(storyboard_path)
+    with open(sb_file, "r", encoding="utf-8") as f:
+        sb = json.load(f)
+
+    out_path = Path(out_dir)
+    scenes_dir = out_path / "scenes"
+    scenes_dir.mkdir(parents=True, exist_ok=True)
+
+    concat_list_path = out_path / "concat.txt"
+    scene_audio_files: List[str] = []
+    all_captions: List[Dict] = []
+    cursor = 0.0
+    pad_sec = 0.18  # 镜头间自然呼吸气口
+
+    silence_pad = scenes_dir / "_pad.wav"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=48000:cl=stereo",
+            "-t",
+            str(pad_sec),
+            str(silence_pad),
+        ],
+        check=True,
+    )
+
+    used_engine = engine
+    for idx, scene in enumerate(sb.get("scenes", [])):
+        narration = (scene.get("narration") or "").strip()
+        scene_wav = scenes_dir / f"scene_{idx:02d}.wav"
+        if narration:
+            res = speak_text(
+                raw_text=narration,
+                output_path=str(scene_wav),
+                engine=engine,
+                voice_id=voice_id,
+                ref_audio=ref_audio,
+                rate=rate,
+                normalize_text_flag=True,
+                post_loudnorm=True,
+            )
+            used_engine = res["engine_used"]
+            dur = max(1.8, res["duration_sec"])
+        else:
+            dur = float(scene.get("durationSec", 3.0))
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-hide_banner",
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "anullsrc=r=48000:cl=stereo",
+                    "-t",
+                    str(dur),
+                    str(scene_wav),
+                ],
+                check=True,
+            )
+
+        scene_audio_files.append(str(scene_wav))
+        scene_audio_files.append(str(silence_pad))
+
+        scene["startSec"] = round(cursor, 3)
+        scene["durationSec"] = round(dur + pad_sec, 3)
+
+        if narration:
+            caps = split_caption_lines(narration, cursor, dur)
+            all_captions.extend(caps)
+
+        cursor += dur + pad_sec
+
+    with open(concat_list_path, "w", encoding="utf-8") as f:
+        for p in scene_audio_files:
+            escaped = str(Path(p).resolve()).replace("\\", "/")
+            f.write(f"file '{escaped}'\n")
+
+    raw_master = out_path / "master_raw.wav"
+    master_mp3 = out_path / "master.mp3"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(concat_list_path),
+            "-c:a",
+            "pcm_s16le",
+            str(raw_master),
+        ],
+        check=True,
+    )
+    norm_res = normalize_loudness(str(raw_master), str(master_mp3), target_lufs=-16.0)
+    try:
+        raw_master.unlink()
+    except OSError:
+        pass
+
+    rms_json = out_path / "rms_envelope.json"
+    rms_res = extract_rms_envelope(str(master_mp3), str(rms_json), fps=fps)
+
+    # 保存 subtitles.json & subtitles.srt
+    sub_json_path = out_path / "subtitles.json"
+    with open(sub_json_path, "w", encoding="utf-8") as f:
+        json.dump(all_captions, f, ensure_ascii=False, indent=2)
+
+    srt_path = out_path / "subtitles.srt"
+    with open(srt_path, "w", encoding="utf-8") as f:
+        for i, cap in enumerate(all_captions, 1):
+            f.write(f"{i}\n{_fmt_srt(cap['start'])} --> {_fmt_srt(cap['end'])}\n{cap['text']}\n\n")
+
+    # 回写精确同步数据到 storyboard.json
+    sb["totalDurationSec"] = round(norm_res["duration_sec"], 3)
+    sb["audio"] = {
+        "masterPath": str(master_mp3),
+        "rmsPath": str(rms_json),
+        "lufs": norm_res["after_lufs"],
+        "engine": used_engine,
+    }
+    sb["subtitles"] = all_captions
+    with open(sb_file, "w", encoding="utf-8") as f:
+        json.dump(sb, f, ensure_ascii=False, indent=2)
+
+    return {
+        "engine_used": used_engine,
+        "master_audio": str(master_mp3),
+        "rms_json": str(rms_json),
+        "subtitles_json": str(sub_json_path),
+        "subtitles_srt": str(srt_path),
+        "total_duration_sec": norm_res["duration_sec"],
+        "lufs": norm_res["after_lufs"],
+        "caption_count": len(all_captions),
+        "speaking_ratio": rms_res["speaking_ratio"],
+    }
+
+
+def _fmt_srt(sec: float) -> str:
+    ms = int(round((sec - int(sec)) * 1000))
+    total = int(sec)
+    h, rem = divmod(total, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+def main():
+    parser = argparse.ArgumentParser(description="iPanStudio 多引擎声音克隆与解说配音管线")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("detect", help="检测硬件、API 与可用声音引擎")
+
+    p_enr = sub.add_parser("enroll", help="注册声音克隆样本")
+    p_enr.add_argument("--audio", required=True, help="公网音频URL(CosyVoice) 或 本地10秒干声路径(IndexTTS)")
+    p_enr.add_argument("--name", default="我的克隆音色")
+    p_enr.add_argument("--engine", default="local", choices=["cosyvoice", "local"])
+    p_enr.add_argument("--prefix", default="ipan")
+
+    p_spk = sub.add_parser("speak", help="单段文本清洗+配音合成")
+    p_spk.add_argument("--text", required=True)
+    p_spk.add_argument("--output", required=True)
+    p_spk.add_argument("--engine", default="auto", choices=["auto", "cosyvoice", "indextts", "edge"])
+    p_spk.add_argument("--voice-id", default=None)
+    p_spk.add_argument("--ref-audio", default=None)
+    p_spk.add_argument("--rate", default="+4%")
+
+    p_batch = sub.add_parser("batch-storyboard", help="按分镜表批量配音+同步字幕+提取RMS包络")
+    p_batch.add_argument("--storyboard", required=True)
+    p_batch.add_argument("--out-dir", required=True)
+    p_batch.add_argument("--engine", default="auto", choices=["auto", "cosyvoice", "indextts", "edge"])
+    p_batch.add_argument("--voice-id", default=None)
+    p_batch.add_argument("--ref-audio", default=None)
+    p_batch.add_argument("--fps", type=int, default=60)
+    p_batch.add_argument("--rate", default="+5%")
+
+    args = parser.parse_args()
+    if args.cmd == "detect":
+        print(json.dumps(detect_environment(), ensure_ascii=False, indent=2))
+    elif args.cmd == "enroll":
+        if args.engine == "cosyvoice":
+            print(json.dumps(enroll_cosyvoice(args.audio, prefix=args.prefix), ensure_ascii=False, indent=2))
+        else:
+            print(json.dumps(enroll_local_reference(args.audio, name=args.name), ensure_ascii=False, indent=2))
+    elif args.cmd == "speak":
+        print(
+            json.dumps(
+                speak_text(args.text, args.output, args.engine, args.voice_id, args.ref_audio, args.rate),
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+    elif args.cmd == "batch-storyboard":
+        print(
+            json.dumps(
+                batch_voice_storyboard(
+                    args.storyboard, args.out_dir, args.engine, args.voice_id, args.ref_audio, args.fps, args.rate
+                ),
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+
+
+if __name__ == "__main__":
+    main()

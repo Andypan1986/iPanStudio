@@ -1,0 +1,32 @@
+{
+  "name": "@ipanstudio/remotion-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/types/storyboard.ts",
+    "./themes": "./src/themes/presets.ts",
+    "./covers": "./src/covers/CoverRenderer.tsx",
+    "./composition": "./src/VideoComposition.tsx"
+  },
+  "scripts": {
+    "studio": "remotion studio src/remotion-entry.ts",
+    "render": "node scripts/render.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.250"
+  },
+  "devDependencies": {
+    "@remotion/bundler": "^4.0.250",
+    "@remotion/cli": "^4.0.250",
+    "@remotion/renderer": "^4.0.250",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "typescript": "^5.7.2"
+  }
+}

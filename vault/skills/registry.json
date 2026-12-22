@@ -1,0 +1,90 @@
+[
+  {
+    "id": "douyin-viral-script",
+    "name": "爆款口播钩子编剧技能",
+    "category": "策划与脚本",
+    "origin": "local-integrated",
+    "summary": "黄金前3秒痛点/反差钩子 + 3~6秒语义分镜节奏 + 互动结尾 CTA",
+    "tags": ["钩子", "口播", "抖音", "小红书"]
+  },
+  {
+    "id": "viral-video-teardown-remake",
+    "name": "行业爆款拆解复刻技能",
+    "category": "爆款雷达",
+    "origin": "local-integrated",
+    "summary": "FFmpeg 场景切分测算 ASL 节奏 + 情绪曲线拆解 + 一键套用爆款公式复刻",
+    "tags": ["拆解", "蒸馏", "复刻"]
+  },
+  {
+    "id": "aliyun-cosyvoice-voice-clone",
+    "name": "CosyVoice v3.5 零显存声音克隆",
+    "category": "音频与声纹",
+    "origin": "local-integrated",
+    "summary": "10秒原声复刻高保真专属播音色，无需独立显卡，支持中英混读",
+    "tags": ["声音克隆", "CosyVoice", "TTS"]
+  },
+  {
+    "id": "indextts-local-gpu-clone",
+    "name": "IndexTTS 1.5/2.0 本地 GPU 声音克隆",
+    "category": "音频与声纹",
+    "origin": "video2-distilled",
+    "summary": "零费用离线克隆 + 8维情绪解耦（开心/愤怒/悲伤/惊讶）+ LoRA 极速模式",
+    "tags": ["IndexTTS", "本地免费", "8维情绪"]
+  },
+  {
+    "id": "normalize-speak-text",
+    "name": "口播发音前置规范化护城河",
+    "category": "音频与声纹",
+    "origin": "video2-distilled",
+    "summary": "自动清洗 v14.3.8、GPT-4o、2026年、12.5%、-16 LUFS，杜绝念错翻车",
+    "tags": ["发音清洗", "零翻车"]
+  },
+  {
+    "id": "auto-editor-smart-cut",
+    "name": "口播智能去气口与静音剪辑 (Cut Video)",
+    "category": "自动剪辑",
+    "origin": "local-integrated",
+    "summary": "自动消除真人/AI口播中的死静音、气口与拖沓停顿，拉满完播节奏",
+    "tags": ["auto-editor", "去气口", "快剪"]
+  },
+  {
+    "id": "remotion-60fps-motion-blocks",
+    "name": "Remotion 60fps 电影级代码动效积木库",
+    "category": "动效与渲染",
+    "origin": "video1-distilled",
+    "summary": "16+高颜值 React 弹簧动效组件，支持 9:16/16:9/3:4/1:1 全平台 60fps 渲染",
+    "tags": ["Remotion", "60fps", "动效库"]
+  },
+  {
+    "id": "screen-focus-pipeline",
+    "name": "智能录屏自动抽帧与局部缩放聚焦",
+    "category": "自动剪辑",
+    "origin": "video1-distilled",
+    "summary": "扔进30秒操作录屏，自动计算视觉变化重心并踩点缩放高亮聚焦",
+    "tags": ["录屏聚焦", "FFmpeg", "软件演示"]
+  },
+  {
+    "id": "hero-cover-typography",
+    "name": "统一品牌风格大字艺术封面工厂",
+    "category": "封面与视觉",
+    "origin": "ipan-original",
+    "summary": "6大爆款大字撞色模板 + 3D IP破框景深 + 三端 2K 零乱码像素级导出",
+    "tags": ["大字封面", "高点击率", "统一品牌"]
+  },
+  {
+    "id": "douyin-open-cli",
+    "name": "抖音开放平台数据与作品管理 CLI",
+    "category": "运营与复盘",
+    "origin": "local-integrated",
+    "summary": "本机已安装的官方抖音 CLI，用于复盘作品数据与评论洞察",
+    "tags": ["抖音", "复盘", "数据"]
+  },
+  {
+    "id": "auto-qa-gate",
+    "name": "成片全面质检关卡 (QA Engineer)",
+    "category": "质检与交付",
+    "origin": "video2-distilled",
+    "summary": "自动核查音画同步、-16 LUFS 响度、违禁词、抠图白边与平台安全区",
+    "tags": ["QA质检", "广播响度", "防限流"]
+  }
+]

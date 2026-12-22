@@ -1,0 +1,288 @@
+{
+  "projectId": "demo-welcome",
+  "title": "扔一段口播一键出60fps爆款大片 · iPanStudio实机首秀",
+  "brandName": "iPanStudio",
+  "episodeTag": "EP.01",
+  "theme": "obsidian-cyber",
+  "aspect": "9:16",
+  "fps": 60,
+  "totalDurationSec": 48.684,
+  "captionStyle": "pill",
+  "avatar": {
+    "enabled": true,
+    "bustUrl": "/static/brand/ip_bust.png",
+    "avatarUrl": "/static/brand/ip_avatar.png",
+    "fullUrl": "/static/brand/ip_full.png",
+    "name": "iPan AI"
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "block": "IP01_HeroTitle",
+      "kicker": "01 / 成果前置",
+      "title": "扔一段口播 一键出大片",
+      "subtitle": "iPanStudio · 全平台 60fps AI 自动剪辑工作台",
+      "narration": "你现在看到的这条60fps电影级视频，只需要扔进一段口播，就能用iPanStudio全自动克隆声音、配字幕、直接成片。",
+      "startSec": 0.0,
+      "durationSec": 9.132,
+      "emotion": "welcome",
+      "bullets": [
+        "60fps 代码动效",
+        "专属声音克隆",
+        "全平台一键导出"
+      ]
+    },
+    {
+      "id": "s2",
+      "block": "IP03_FlowPipeline",
+      "kicker": "02 / 全自动流水线",
+      "title": "后台全自动跑完 4 大工序",
+      "narration": "从抓取拆解行业爆款、文本发音防错清洗，到声音克隆配音与代码动效渲染，全程零复制粘贴。",
+      "startSec": 9.132,
+      "durationSec": 8.916,
+      "themeOverride": "mist-editorial",
+      "emotion": "explain",
+      "bullets": [
+        "01 爆款拆解分镜",
+        "02 声音克隆字幕",
+        "03 60fps代码动效",
+        "04 QA质检出片"
+      ]
+    },
+    {
+      "id": "s3",
+      "block": "IP05_AudioSpectrum",
+      "kicker": "03 / 声纹实验室",
+      "title": "克隆你的声音 · 响度对齐 -16 LUFS",
+      "narration": "前置发音清洗管线连v14.3.8和GPT-4o都能精准播报，人声统一对齐-16 LUFS，角落3D形象还能跟着真实音量张嘴解说。",
+      "startSec": 18.048,
+      "durationSec": 13.044,
+      "themeOverride": "obsidian-cyber",
+      "emotion": "focus",
+      "bullets": [
+        "声纹还原 | CosyVoice / IndexTTS",
+        "响度标准 | -16.0 LUFS",
+        "发音护城河 | 0 错读翻车"
+      ]
+    },
+    {
+      "id": "s4",
+      "block": "IP14_ChecklistQA",
+      "kicker": "04 / 全面质检",
+      "title": "出片前自动跑完 6 项硬核 QA",
+      "narration": "成片导出前自动核对音画同步、违禁词、抠图白边与全平台安全区，同步生成统一风格的大字艺术封面。",
+      "startSec": 31.092,
+      "durationSec": 9.588,
+      "themeOverride": "emerald-matrix",
+      "emotion": "approve",
+      "bullets": [
+        "音画同步毫秒校准 · PASS",
+        "广播级 -16 LUFS 响度 · PASS",
+        "IP 透明抠图零白边 · PASS",
+        "三端 2K 大字艺术封面 · PASS"
+      ]
+    },
+    {
+      "id": "s5",
+      "block": "IP16_OutroCTA",
+      "kicker": "05 / 开源共创",
+      "title": "iPanStudio 现已整装就绪",
+      "subtitle": "点赞收藏 · 打造你的爆款 AI 视频频道",
+      "narration": "这就是为你打造的iPanStudio开源视频工作台，记得点赞收藏，现在就开始做你的第一条爆款视频吧！",
+      "startSec": 40.68,
+      "durationSec": 8.004,
+      "themeOverride": "gold-noir",
+      "emotion": "laugh"
+    }
+  ],
+  "subtitles": [
+    {
+      "text": "你现在看到的这条60fps电影级",
+      "start": 0.0,
+      "end": 2.652,
+      "keywords": []
+    },
+    {
+      "text": "视频",
+      "start": 2.652,
+      "end": 2.984,
+      "keywords": []
+    },
+    {
+      "text": "只需要扔进一段口播",
+      "start": 2.984,
+      "end": 4.476,
+      "keywords": []
+    },
+    {
+      "text": "就能用iPanStudio全自动",
+      "start": 4.476,
+      "end": 7.128,
+      "keywords": [
+        "PanStudio",
+        "全自动"
+      ]
+    },
+    {
+      "text": "克隆声音",
+      "start": 7.128,
+      "end": 7.792,
+      "keywords": [
+        "克隆"
+      ]
+    },
+    {
+      "text": "配字幕",
+      "start": 7.792,
+      "end": 8.289,
+      "keywords": []
+    },
+    {
+      "text": "直接成片",
+      "start": 8.289,
+      "end": 8.952,
+      "keywords": []
+    },
+    {
+      "text": "从抓取拆解行业爆款",
+      "start": 9.132,
+      "end": 11.201,
+      "keywords": [
+        "爆款"
+      ]
+    },
+    {
+      "text": "文本发音防错清洗",
+      "start": 11.201,
+      "end": 13.04,
+      "keywords": []
+    },
+    {
+      "text": "到声音克隆配音与代码动效渲染",
+      "start": 13.04,
+      "end": 16.259,
+      "keywords": [
+        "克隆"
+      ]
+    },
+    {
+      "text": "全程零复制粘贴",
+      "start": 16.259,
+      "end": 17.868,
+      "keywords": []
+    },
+    {
+      "text": "前置发音清洗管线连v14.3.8",
+      "start": 18.048,
+      "end": 21.422,
+      "keywords": []
+    },
+    {
+      "text": "和GPT-4o都能精准播报",
+      "start": 21.422,
+      "end": 24.164,
+      "keywords": [
+        "GPT-4o"
+      ]
+    },
+    {
+      "text": "人声统一对齐-16 LUFS",
+      "start": 24.164,
+      "end": 27.116,
+      "keywords": [
+        "LUFS"
+      ]
+    },
+    {
+      "text": "角落3D形象还能跟着真实音量张嘴",
+      "start": 27.116,
+      "end": 30.49,
+      "keywords": []
+    },
+    {
+      "text": "解说",
+      "start": 30.49,
+      "end": 30.912,
+      "keywords": []
+    },
+    {
+      "text": "成片导出前自动核对音画同步",
+      "start": 31.092,
+      "end": 34.004,
+      "keywords": []
+    },
+    {
+      "text": "违禁词",
+      "start": 34.004,
+      "end": 34.676,
+      "keywords": []
+    },
+    {
+      "text": "抠图白边与全平台安全区",
+      "start": 34.676,
+      "end": 37.14,
+      "keywords": []
+    },
+    {
+      "text": "同步生成统一风格的大字艺术封面",
+      "start": 37.14,
+      "end": 40.5,
+      "keywords": []
+    },
+    {
+      "text": "这就是为你打造的iPanStud",
+      "start": 40.68,
+      "end": 43.343,
+      "keywords": [
+        "PanStud"
+      ]
+    },
+    {
+      "text": "io开源视频工作台",
+      "start": 43.343,
+      "end": 44.842,
+      "keywords": [
+        "开源"
+      ]
+    },
+    {
+      "text": "记得点赞收藏",
+      "start": 44.842,
+      "end": 45.841,
+      "keywords": []
+    },
+    {
+      "text": "现在就开始做你的第一条爆款视频吧",
+      "start": 45.841,
+      "end": 48.504,
+      "keywords": [
+        "爆款"
+      ]
+    }
+  ],
+  "cover": {
+    "template": "C01_ImpactBold",
+    "theme": "obsidian-cyber",
+    "aspect": "16:9",
+    "episodeTag": "EP.01",
+    "badge": "开源 AI 剪辑工作台 · 60FPS",
+    "headlineTop": "扔一段口播",
+    "headlineFocus": "一键出爆款大片",
+    "headlineBottom": "声音克隆 · 60fps 动效 · 自动配字幕",
+    "subTags": [
+      "60FPS 电影质感",
+      "全平台画幅",
+      "GitHub 开源"
+    ],
+    "showAvatar": true,
+    "avatarUrl": "/brand/ip_bust.png",
+    "avatarScale": 1.0,
+    "brandName": "iPanStudio"
+  },
+  "audio": {
+    "masterPath": "projects\\demo-welcome\\audio\\master.mp3",
+    "rmsPath": "projects\\demo-welcome\\audio\\rms_envelope.json",
+    "lufs": -16.29,
+    "engine": "edge"
+  }
+}

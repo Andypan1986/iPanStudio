@@ -1,0 +1,44 @@
+# Dependencies & Build
+node_modules/
+.venv/
+.cache/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Environment & Secrets (NEVER commit real keys!)
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Rendered Media & Large Binaries (keep structure, ignore heavy outputs)
+projects/*/renders/*.mp4
+projects/*/renders/*.mov
+projects/*/renders/*.webm
+projects/*/audio/*.wav
+projects/*/audio/*.mp3
+projects/*/temp/
+vault/assets/bgm/*.mp3
+vault/assets/bgm/*.wav
+vault/assets/videos/*.mp4
+vault/viral_downloads/
+
+# Keep demo showcase thumbnails & sample configs
+!projects/demo-welcome/project.json
+!projects/demo-welcome/storyboard.json
+!projects/demo-welcome/script.md
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

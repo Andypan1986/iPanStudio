@@ -1,0 +1,15 @@
+{
+  "template": "C01_ImpactBold",
+  "theme": "obsidian-cyber",
+  "aspect": "16:9",
+  "episodeTag": "EP.01",
+  "badge": "开源 AI 剪辑工作台 · 60FPS",
+  "headlineTop": "扔一段口播",
+  "headlineFocus": "一键出爆款大片",
+  "headlineBottom": "声音克隆 · 60fps 动效 · 自动配字幕",
+  "subTags": ["60FPS 电影质感", "全平台画幅", "GitHub 开源"],
+  "showAvatar": true,
+  "avatarUrl": "/brand/ip_bust.png",
+  "avatarScale": 1.0,
+  "brandName": "iPanStudio"
+}

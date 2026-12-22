@@ -1,0 +1,583 @@
+import 'dotenv/config';
+import cors from 'cors';
+import express from 'express';
+import fs from 'fs';
+import multer from 'multer';
+import path from 'path';
+import { v4 as uuidv4 } from 'uuid';
+import {
+  ensureDir,
+  PROJECTS_DIR,
+  readJsonSafe,
+  REPO_ROOT,
+  runCommand,
+  runPythonJson,
+  VAULT_DIR,
+  writeJson,
+} from './services/runner.js';
+
+const app = express();
+const PORT = Number(process.env.IPAN_PORT || 3818);
+
+app.use(cors());
+app.use(express.json({ limit: '25mb' }));
+
+// 静态资源暴露给前端 Remotion Player 与封面预览
+app.use('/static/brand', express.static(path.join(VAULT_DIR, 'brand')));
+app.use('/static/vault', express.static(VAULT_DIR));
+app.use('/static/projects', express.static(PROJECTS_DIR));
+
+const upload = multer({
+  dest: path.join(REPO_ROOT, '.cache', 'uploads'),
+  limits: { fileSize: 300 * 1024 * 1024 },
+});
+
+// ======================== 健康检查 & 硬件探测 ========================
+app.get('/api/health', async (_req, res) => {
+  try {
+    const voiceEnv = await runPythonJson('packages/audio-pipeline/voice_clone.py', ['detect']);
+    res.json({
+      ok: true,
+      service: 'iPanStudio API',
+      repoRoot: REPO_ROOT,
+      voiceEnv,
+      hasAvatar: fs.existsSync(path.join(VAULT_DIR, 'brand', 'ip_bust.png')),
+    });
+  } catch (e: any) {
+    res.json({ ok: true, service: 'iPanStudio API', warning: e.message });
+  }
+});
+
+// ======================== 爆款雷达 & 拆解蒸馏 ========================
+app.get('/api/viral/feed', (_req, res) => {
+  const feed = readJsonSafe(path.join(VAULT_DIR, 'formulas', 'viral_feed.json'), {
+    updated_at: null,
+    counts: { douyin: 0, bilibili: 0, total: 0 },
+    items: [],
+  });
+  const formulas = readJsonSafe(path.join(VAULT_DIR, 'formulas', 'distilled_formulas.json'), []);
+  res.json({ feed, formulas });
+});
+
+app.post('/api/viral/collect', async (req, res) => {
+  try {
+    const limit = String(req.body?.limit || 10);
+    const data = await runPythonJson('packages/viral-radar/radar.py', ['collect', '--limit', limit]);
+    res.json({ ok: true, data });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/viral/inspect-url', async (req, res) => {
+  try {
+    const url = req.body?.url;
+    if (!url) return res.status(400).json({ ok: false, error: '请提供视频链接' });
+    const data = await runPythonJson('packages/viral-radar/radar.py', ['inspect-url', '--url', url]);
+    res.json({ ok: true, data });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/viral/distill', async (req, res) => {
+  try {
+    const { title, transcript = '', url = '', platform = 'douyin', videoPath } = req.body || {};
+    if (!title) return res.status(400).json({ ok: false, error: '请提供爆款标题或主题' });
+    const args = ['--title', title, '--transcript', transcript, '--url', url, '--platform', platform];
+    if (videoPath && fs.existsSync(videoPath)) {
+      args.push('--video', videoPath);
+    }
+    const data = await runPythonJson('packages/viral-radar/distiller.py', args);
+    res.json({ ok: true, data });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// ======================== 声纹克隆 & 发音清洗实验室 ========================
+app.get('/api/voice/detect', async (_req, res) => {
+  try {
+    const data = await runPythonJson('packages/audio-pipeline/voice_clone.py', ['detect']);
+    res.json({ ok: true, data });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/voice/normalize-preview', async (req, res) => {
+  try {
+    const text = req.body?.text || '';
+    const r = await runCommand(
+      path.join(REPO_ROOT, '.venv', 'Scripts', 'python.exe'),
+      [path.join(REPO_ROOT, 'packages', 'audio-pipeline', 'text_normalizer.py'), text]
+    );
+    res.json({ ok: true, raw: text, normalized: r.stdout.trim() });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/voice/enroll', upload.single('audio'), async (req, res) => {
+  try {
+    const engine = req.body?.engine || 'local';
+    const name = req.body?.name || '我的专属声音';
+    const audioUrl = req.body?.audioUrl;
+    const targetAudio = engine === 'cosyvoice' ? audioUrl : req.file?.path;
+    if (!targetAudio) return res.status(400).json({ ok: false, error: '请上传 8~15 秒参考音频或提供音频 URL' });
+    const data = await runPythonJson('packages/audio-pipeline/voice_clone.py', [
+      'enroll',
+      '--engine',
+      engine,
+      '--audio',
+      targetAudio,
+      '--name',
+      name,
+    ]);
+    res.json({ ok: true, data });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/voice/preview-speak', async (req, res) => {
+  try {
+    const { text, engine = 'auto', voiceId, rate = '+4%' } = req.body || {};
+    if (!text) return res.status(400).json({ ok: false, error: '请输入试听文本' });
+    const outName = `preview_${Date.now()}.mp3`;
+    const outPath = path.join(VAULT_DIR, 'assets', 'audio_previews', outName);
+    ensureDir(path.dirname(outPath));
+    const args = ['speak', '--text', text, '--output', outPath, '--engine', engine, '--rate', rate];
+    if (voiceId) args.push('--voice-id', voiceId);
+    const data = await runPythonJson('packages/audio-pipeline/voice_clone.py', args);
+    res.json({ ok: true, data, audioUrl: `/static/vault/assets/audio_previews/${outName}` });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// ======================== 项目工程管理 & 一键出片 ========================
+app.get('/api/projects', (_req, res) => {
+  ensureDir(PROJECTS_DIR);
+  const dirs = fs
+    .readdirSync(PROJECTS_DIR, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => {
+      const sbPath = path.join(PROJECTS_DIR, d.name, 'storyboard.json');
+      const qaPath = path.join(PROJECTS_DIR, d.name, 'qa-report.json');
+      const sb = readJsonSafe<any>(sbPath, null);
+      const qa = readJsonSafe<any>(qaPath, null);
+      const rendersDir = path.join(PROJECTS_DIR, d.name, 'renders');
+      const renders = fs.existsSync(rendersDir)
+        ? fs.readdirSync(rendersDir).filter((f) => f.endsWith('.mp4')).map((f) => `/static/projects/${d.name}/renders/${f}`)
+        : [];
+      const coverDir = path.join(PROJECTS_DIR, d.name, 'cover');
+      const covers = fs.existsSync(coverDir)
+        ? fs.readdirSync(coverDir).filter((f) => f.endsWith('.png')).map((f) => `/static/projects/${d.name}/cover/${f}`)
+        : [];
+      return {
+        id: d.name,
+        title: sb?.title || d.name,
+        aspect: sb?.aspect || '9:16',
+        theme: sb?.theme || 'obsidian-cyber',
+        fps: sb?.fps || 60,
+        sceneCount: sb?.scenes?.length || 0,
+        totalDurationSec: sb?.totalDurationSec || 0,
+        renders,
+        covers,
+        qaScore: qa?.score ?? null,
+      };
+    });
+  res.json({ ok: true, projects: dirs });
+});
+
+app.get('/api/projects/:id', (req, res) => {
+  const dir = path.join(PROJECTS_DIR, String(req.params.id));
+  const sbPath = path.join(dir, 'storyboard.json');
+  if (!fs.existsSync(sbPath)) return res.status(404).json({ ok: false, error: '工程不存在' });
+  const storyboard = readJsonSafe<any>(sbPath, null);
+  const qa = readJsonSafe<any>(path.join(dir, 'qa-report.json'), null);
+  // 附带 Web 可访问 URL
+  if (storyboard?.audio?.masterPath && fs.existsSync(storyboard.audio.masterPath)) {
+    const rel = path.relative(PROJECTS_DIR, storyboard.audio.masterPath).replace(/\\/g, '/');
+    storyboard.audio.masterUrl = `/static/projects/${rel}`;
+  }
+  if (storyboard?.audio?.rmsPath && fs.existsSync(storyboard.audio.rmsPath)) {
+    const rmsJson = readJsonSafe<any>(storyboard.audio.rmsPath, {});
+    storyboard.audio.rmsData = rmsJson.rms || [];
+  }
+  res.json({ ok: true, storyboard, qa });
+});
+
+/** 从选题/爆款公式一键创建新视频工程 */
+app.post('/api/projects/create-from-topic', async (req, res) => {
+  try {
+    const {
+      topic,
+      transcript = '',
+      aspect = '9:16',
+      theme = 'obsidian-cyber',
+      fps = 60,
+      episodeTag = 'EP.01',
+      brandName = 'iPanStudio',
+    } = req.body || {};
+    if (!topic) return res.status(400).json({ ok: false, error: '请填写视频主题或爆款选题' });
+
+    const distilledRec = await runPythonJson('packages/viral-radar/distiller.py', [
+      '--title',
+      topic,
+      '--transcript',
+      transcript,
+      '--platform',
+      aspect === '16:9' ? 'bilibili' : 'douyin',
+    ]);
+
+    const d = distilledRec.distilled || {};
+    const projectId = `proj_${Date.now().toString(36)}_${uuidv4().slice(0, 4)}`;
+    const projDir = path.join(PROJECTS_DIR, projectId);
+    ensureDir(projDir);
+
+    let cursor = 0;
+    const scenes = (d.remake_scenes || []).map((s: any, idx: number) => {
+      const dur = Math.max(3.2, Math.min(6.5, Number(((s.narration || '').length / 4.8).toFixed(1)) || 4.2));
+      const item = {
+        id: `s${idx + 1}`,
+        block: s.block || 'IP01_HeroTitle',
+        kicker: s.kicker || `0${idx + 1} / 核心章节`,
+        title: s.title || topic,
+        subtitle: s.subtitle || '',
+        narration: s.narration || '',
+        startSec: Number(cursor.toFixed(2)),
+        durationSec: dur,
+        themeOverride: idx % 2 === 1 && theme === 'obsidian-cyber' ? 'mist-editorial' : undefined,
+        emotion: s.emotion || 'explain',
+        bullets: s.bullets || [],
+      };
+      cursor += dur;
+      return item;
+    });
+
+    const coverRecipe = d.cover_recipe || {};
+    const storyboard = {
+      projectId,
+      title: topic,
+      brandName,
+      episodeTag,
+      theme: d.recommended_theme || theme,
+      aspect,
+      fps,
+      totalDurationSec: Number(cursor.toFixed(2)),
+      captionStyle: 'pill',
+      avatar: {
+        enabled: true,
+        bustUrl: '/static/brand/ip_bust.png',
+        avatarUrl: '/static/brand/ip_avatar.png',
+        fullUrl: '/static/brand/ip_full.png',
+        name: brandName,
+      },
+      scenes,
+      subtitles: scenes.map((s: any) => ({
+        text: (s.narration || s.title).slice(0, 18),
+        start: s.startSec,
+        end: Number((s.startSec + s.durationSec - 0.1).toFixed(2)),
+        keywords: [],
+      })),
+      cover: {
+        template: coverRecipe.template || 'C01_ImpactBold',
+        theme: d.recommended_theme || theme,
+        aspect: aspect === '9:16' ? '3:4' : '16:9',
+        episodeTag,
+        badge: coverRecipe.badge || 'AI 爆款实战 · 60FPS',
+        headlineTop: coverRecipe.headline_top || topic.slice(0, 8),
+        headlineFocus: coverRecipe.headline_focus || '一键全自动出片',
+        headlineBottom: coverRecipe.headline_bottom || '声音克隆 · 高级动效 · 自动字幕',
+        subTags: ['60FPS 电影感', '全平台适配', '开源免费'],
+        showAvatar: true,
+        avatarUrl: '/static/brand/ip_bust.png',
+        avatarScale: 1.0,
+        brandName,
+      },
+    };
+
+    writeJson(path.join(projDir, 'storyboard.json'), storyboard);
+    fs.writeFileSync(
+      path.join(projDir, 'script.md'),
+      `# ${topic}\n\n` + scenes.map((s: any) => `## ${s.kicker} - ${s.title}\n${s.narration}\n`).join('\n'),
+      'utf-8'
+    );
+    res.json({ ok: true, projectId, storyboard, distilled: distilledRec });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.put('/api/projects/:id/storyboard', (req, res) => {
+  const sbPath = path.join(PROJECTS_DIR, String(req.params.id), 'storyboard.json');
+  writeJson(sbPath, req.body);
+  res.json({ ok: true });
+});
+
+/** 扔一段真实口播音频/视频：去气口 + ASR词级字幕 + RMS口型包络 + 智能配镜 */
+app.post('/api/projects/:id/upload-narration', upload.single('media'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ ok: false, error: '请上传口播音频或视频文件' });
+    const projId = String(req.params.id);
+    const projDir = path.join(PROJECTS_DIR, projId);
+    const audioDir = path.join(projDir, 'audio');
+    ensureDir(audioDir);
+
+    const ext = path.extname(req.file.originalname) || '.mp3';
+    const rawSaved = path.join(audioDir, `raw_input${ext}`);
+    fs.copyFileSync(req.file.path, rawSaved);
+
+    const cutFlag = req.body?.cutSilence !== 'false';
+    let workAudio = rawSaved;
+    let cutReport = null;
+
+    if (cutFlag) {
+      const cutOut = path.join(audioDir, `cut_input${ext}`);
+      cutReport = await runPythonJson('packages/audio-pipeline/smart_cut.py', [
+        'cut-silence',
+        '--input',
+        rawSaved,
+        '--output',
+        cutOut,
+      ]);
+      workAudio = cutOut;
+    }
+
+    const masterMp3 = path.join(audioDir, 'master.mp3');
+    const normRes = await runPythonJson('packages/audio-pipeline/audio_post.py', [
+      'normalize',
+      '--input',
+      workAudio,
+      '--output',
+      masterMp3,
+    ]);
+
+    const rmsJson = path.join(audioDir, 'rms_envelope.json');
+    await runPythonJson('packages/audio-pipeline/audio_post.py', [
+      'rms',
+      '--input',
+      masterMp3,
+      '--output',
+      rmsJson,
+      '--fps',
+      '60',
+    ]);
+
+    const subJson = path.join(audioDir, 'subtitles.json');
+    const subSrt = path.join(audioDir, 'subtitles.srt');
+    const asrRes = await runPythonJson('packages/audio-pipeline/subtitle_engine.py', [
+      '--input',
+      masterMp3,
+      '--out-json',
+      subJson,
+      '--out-srt',
+      subSrt,
+      '--model',
+      'tiny',
+    ]);
+
+    // 回写工程分镜
+    const sbPath = path.join(projDir, 'storyboard.json');
+    const sb = readJsonSafe<any>(sbPath, {});
+    const captions = readJsonSafe<any[]>(subJson, []);
+    sb.totalDurationSec = normRes.duration_sec;
+    sb.subtitles = captions;
+    sb.audio = {
+      masterPath: masterMp3,
+      masterUrl: `/static/projects/${projId}/audio/master.mp3`,
+      rmsPath: rmsJson,
+      lufs: normRes.after_lufs,
+      engine: 'uploaded-narration',
+    };
+    // 将所有现有镜头均匀铺满真实口播时长
+    if (sb.scenes?.length) {
+      const each = Number((normRes.duration_sec / sb.scenes.length).toFixed(2));
+      sb.scenes.forEach((sc: any, i: number) => {
+        sc.startSec = Number((i * each).toFixed(2));
+        sc.durationSec = i === sb.scenes.length - 1 ? Number((normRes.duration_sec - i * each).toFixed(2)) : each;
+      });
+    }
+    writeJson(sbPath, sb);
+
+    res.json({ ok: true, cutReport, normRes, asrRes, storyboard: sb });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 对分镜表一键配音（声音克隆/Edge-TTS + 发音清洗 + -16 LUFS + RMS包络 + 自动配字幕） */
+app.post('/api/projects/:id/voice', async (req, res) => {
+  try {
+    const projId = String(req.params.id);
+    const { engine = 'auto', voiceId, rate = '+5%', fps = 60 } = req.body || {};
+    const projDir = path.join(PROJECTS_DIR, projId);
+    const sbPath = path.join(projDir, 'storyboard.json');
+    const audioDir = path.join(projDir, 'audio');
+    const args = [
+      'batch-storyboard',
+      '--storyboard',
+      sbPath,
+      '--out-dir',
+      audioDir,
+      '--engine',
+      engine,
+      '--rate',
+      rate,
+      '--fps',
+      String(fps),
+    ];
+    if (voiceId) args.push('--voice-id', voiceId);
+    const result = await runPythonJson('packages/audio-pipeline/voice_clone.py', args);
+    const updatedSb = readJsonSafe<any>(sbPath, {});
+    updatedSb.audio.masterUrl = `/static/projects/${projId}/audio/master.mp3`;
+    res.json({ ok: true, result, storyboard: updatedSb });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 一键渲染 60fps 全平台成片 + 自动执行 6 项 QA 质检 */
+app.post('/api/projects/:id/render', async (req, res) => {
+  try {
+    const projId = String(req.params.id);
+    const { aspect = '9:16', fps = 60 } = req.body || {};
+    const projDir = path.join(PROJECTS_DIR, projId);
+    const sbPath = path.join(projDir, 'storyboard.json');
+    const aspectSlug = aspect.replace(':', 'x');
+    const outFile = `ipan_${projId}_${aspectSlug}_${fps}fps.mp4`;
+    const outPath = path.join(projDir, 'renders', outFile);
+
+    const renderRes = await runCommand('node', [
+      path.join(REPO_ROOT, 'packages', 'remotion-engine', 'scripts', 'render.mjs'),
+      '--mode',
+      'video',
+      '--storyboard',
+      sbPath,
+      '--out',
+      outPath,
+      '--aspect',
+      aspect,
+      '--fps',
+      String(fps),
+    ]);
+    if (renderRes.code !== 0) {
+      throw new Error(renderRes.stderr || renderRes.stdout);
+    }
+
+    // 自动跑 6 项 Auto-QA 质检
+    const subPath = path.join(projDir, 'audio', 'subtitles.json');
+    const qaArgs = [
+      '--video',
+      outPath,
+      '--ip-png',
+      path.join(VAULT_DIR, 'brand', 'ip_bust.png'),
+      '--output',
+      path.join(projDir, 'qa-report.json'),
+    ];
+    if (fs.existsSync(subPath)) qaArgs.push('--subtitles', subPath);
+    const qaReport = await runPythonJson('packages/qa-gate/qa_gate.py', qaArgs);
+
+    res.json({
+      ok: true,
+      videoUrl: `/static/projects/${projId}/renders/${outFile}`,
+      outputPath: outPath,
+      qaReport,
+    });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 一键渲染多端 2K 大字艺术封面 PNG */
+app.post('/api/projects/:id/render-cover', async (req, res) => {
+  try {
+    const projId = String(req.params.id);
+    const projDir = path.join(PROJECTS_DIR, projId);
+    const coverDir = path.join(projDir, 'cover');
+    ensureDir(coverDir);
+
+    const config = req.body?.config;
+    const aspects: string[] = req.body?.aspects || [config?.aspect || '16:9'];
+    const cfgPath = path.join(coverDir, 'cover_config.json');
+    writeJson(cfgPath, config);
+
+    const outputs: Array<{ aspect: string; url: string; path: string }> = [];
+    for (const asp of aspects) {
+      const slug = asp.replace(':', 'x');
+      const fileName = `cover_${config.template}_${slug}.png`;
+      const outPath = path.join(coverDir, fileName);
+      const r = await runCommand('node', [
+        path.join(REPO_ROOT, 'packages', 'remotion-engine', 'scripts', 'render.mjs'),
+        '--mode',
+        'cover',
+        '--config',
+        cfgPath,
+        '--out',
+        outPath,
+        '--aspect',
+        asp,
+      ]);
+      if (r.code !== 0) throw new Error(r.stderr || r.stdout);
+      outputs.push({ aspect: asp, url: `/static/projects/${projId}/cover/${fileName}`, path: outPath });
+    }
+    res.json({ ok: true, covers: outputs });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// ======================== Vault 资产库 & AGENTS.md 常驻审美记忆 ========================
+app.get('/api/vault', (_req, res) => {
+  const skills = readJsonSafe(path.join(VAULT_DIR, 'skills', 'registry.json'), []);
+  const formulas = readJsonSafe(path.join(VAULT_DIR, 'formulas', 'distilled_formulas.json'), []);
+  const voices = readJsonSafe(path.join(VAULT_DIR, 'brand', 'voices.json'), []);
+
+  // 扫描本地音乐库 (优先环境变量 IPAN_BGM_DIR 或 F:\iMusic)
+  const bgmDir = process.env.IPAN_BGM_DIR || 'F:\\iMusic';
+  let bgmList: Array<{ name: string; path: string }> = [];
+  if (fs.existsSync(bgmDir)) {
+    try {
+      bgmList = fs
+        .readdirSync(bgmDir)
+        .filter((f) => /\.(mp3|wav|m4a|flac)$/i.test(f))
+        .slice(0, 40)
+        .map((f) => ({ name: f, path: path.join(bgmDir, f) }));
+    } catch {
+      bgmList = [];
+    }
+  }
+
+  res.json({
+    ok: true,
+    skills,
+    formulas,
+    voices,
+    bgmDir,
+    bgmCount: bgmList.length,
+    bgmSample: bgmList.slice(0, 15),
+    brand: {
+      bustUrl: '/static/brand/ip_bust.png',
+      avatarUrl: '/static/brand/ip_avatar.png',
+      fullUrl: '/static/brand/ip_full.png',
+    },
+  });
+});
+
+app.get('/api/agents-md', (_req, res) => {
+  const p = path.join(REPO_ROOT, 'AGENTS.md');
+  const content = fs.existsSync(p) ? fs.readFileSync(p, 'utf-8') : '';
+  res.json({ ok: true, content });
+});
+
+app.put('/api/agents-md', (req, res) => {
+  const p = path.join(REPO_ROOT, 'AGENTS.md');
+  fs.writeFileSync(p, req.body?.content || '', 'utf-8');
+  res.json({ ok: true });
+});
+
+app.listen(PORT, '127.0.0.1', () => {
+  console.log(`✨ iPanStudio API Server running at http://127.0.0.1:${PORT}`);
+});

@@ -1,0 +1,239 @@
+#!/usr/bin/env node
+/**
+ * iPanStudio Remotion 60fps 视频 & 2K 大字艺术封面命令行渲染器
+ * 用法：
+ *   node render.mjs --mode video --storyboard projects/demo/storyboard.json --out projects/demo/renders/out.mp4 --aspect 9:16 --fps 60
+ *   node render.mjs --mode cover --config projects/demo/cover/cover_config.json --out projects/demo/cover/cover_16x9.png --aspect 16:9
+ */
+import fs from 'fs';
+import path from 'path';
+import http from 'http';
+import { fileURLToPath } from 'url';
+import { bundle } from '@remotion/bundler';
+import { renderMedia, renderStill, selectComposition } from '@remotion/renderer';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ENGINE_ROOT = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(ENGINE_ROOT, '../..');
+
+function parseArgs(argv) {
+  const args = {};
+  for (let i = 2; i < argv.length; i++) {
+    if (argv[i].startsWith('--')) {
+      const k = argv[i].slice(2);
+      const v = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : 'true';
+      args[k] = v;
+    }
+  }
+  return args;
+}
+
+function findBrowserExecutable() {
+  const candidates = [
+    process.env.IPAN_BROWSER_EXECUTABLE,
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p));
+}
+
+/** 启动轻量临时本地静态服务器，使 Remotion 无缝读取项目音频/图片/品牌透明图 */
+function startAssetServer() {
+  const MIME = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.svg': 'image/svg+xml',
+    '.mp3': 'audio/mpeg',
+    '.wav': 'audio/wav',
+    '.mp4': 'video/mp4',
+    '.json': 'application/json',
+  };
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      try {
+        const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+        let target = null;
+        if (urlPath.startsWith('/brand/')) {
+          target = path.join(REPO_ROOT, 'vault', 'brand', urlPath.slice('/brand/'.length));
+        } else if (urlPath.startsWith('/projects/')) {
+          target = path.join(REPO_ROOT, 'projects', urlPath.slice('/projects/'.length));
+        } else if (urlPath.startsWith('/vault/')) {
+          target = path.join(REPO_ROOT, 'vault', urlPath.slice('/vault/'.length));
+        } else if (urlPath.startsWith('/file/')) {
+          target = urlPath.slice('/file/'.length);
+        }
+        if (!target || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
+          res.writeHead(404);
+          res.end('Not found');
+          return;
+        }
+        const ext = path.extname(target).toLowerCase();
+        const stat = fs.statSync(target);
+        const range = req.headers.range;
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        if (range) {
+          const [s, e] = range.replace(/bytes=/, '').split('-');
+          const start = parseInt(s, 10);
+          const end = e ? parseInt(e, 10) : stat.size - 1;
+          res.writeHead(206, {
+            'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+            'Accept-Ranges': 'bytes',
+            'Content-Length': end - start + 1,
+            'Content-Type': MIME[ext] || 'application/octet-stream',
+          });
+          fs.createReadStream(target, { start, end }).pipe(res);
+        } else {
+          res.writeHead(200, {
+            'Content-Length': stat.size,
+            'Content-Type': MIME[ext] || 'application/octet-stream',
+          });
+          fs.createReadStream(target).pipe(res);
+        }
+      } catch (err) {
+        res.writeHead(500);
+        res.end(String(err));
+      }
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({ server, baseUrl: `http://127.0.0.1:${addr.port}` });
+    });
+  });
+}
+
+function rewriteAssetUrl(url, baseUrl) {
+  if (!url) return url;
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
+  if (url.startsWith('/static/')) {
+    return `${baseUrl}${url.replace('/static', '')}`;
+  }
+  if (url.startsWith('/brand/') || url.startsWith('/projects/') || url.startsWith('/vault/')) {
+    return `${baseUrl}${url}`;
+  }
+  if (fs.existsSync(url)) {
+    return `${baseUrl}/file/${encodeURIComponent(path.resolve(url))}`;
+  }
+  return url;
+}
+
+async function main() {
+  const args = parseArgs(process.argv);
+  const mode = args.mode || 'video';
+  const browserExecutable = findBrowserExecutable();
+  const { server, baseUrl } = await startAssetServer();
+
+  try {
+    console.log(`[iPanStudio Renderer] Bundling Remotion engine... (browser=${browserExecutable || 'auto'})`);
+    const entryPoint = path.join(ENGINE_ROOT, 'src', 'remotion-entry.ts');
+    const serveUrl = await bundle({
+      entryPoint,
+      publicDir: path.join(ENGINE_ROOT, 'public'),
+    });
+
+    if (mode === 'cover') {
+      const cfgPath = path.resolve(args.config);
+      const outPath = path.resolve(args.out);
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      const config = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+      if (args.aspect) config.aspect = args.aspect;
+      if (config.avatarUrl) config.avatarUrl = rewriteAssetUrl(config.avatarUrl, baseUrl);
+
+      const comp = await selectComposition({
+        serveUrl,
+        id: 'iPanCover',
+        inputProps: { config },
+        browserExecutable,
+      });
+
+      await renderStill({
+        composition: comp,
+        serveUrl,
+        output: outPath,
+        inputProps: { config },
+        imageFormat: 'png',
+        browserExecutable,
+      });
+      console.log(JSON.stringify({ ok: true, mode: 'cover', output: outPath, width: comp.width, height: comp.height }));
+    } else {
+      const sbPath = path.resolve(args.storyboard);
+      const outPath = path.resolve(args.out);
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      const sb = JSON.parse(fs.readFileSync(sbPath, 'utf-8'));
+      if (args.aspect) sb.aspect = args.aspect;
+      if (args.fps) sb.fps = parseInt(args.fps, 10);
+
+      // 加载真实 RMS 包络数据用于 60fps 口型联动
+      if (sb.audio?.rmsPath && fs.existsSync(sb.audio.rmsPath)) {
+        const rmsJson = JSON.parse(fs.readFileSync(sb.audio.rmsPath, 'utf-8'));
+        sb.audio.rmsData = rmsJson.rms || [];
+      }
+      if (sb.audio?.masterPath && fs.existsSync(sb.audio.masterPath)) {
+        sb.audio.masterUrl = rewriteAssetUrl(sb.audio.masterPath, baseUrl);
+      } else if (sb.audio?.masterUrl) {
+        sb.audio.masterUrl = rewriteAssetUrl(sb.audio.masterUrl, baseUrl);
+      }
+      if (sb.avatar) {
+        sb.avatar.bustUrl = rewriteAssetUrl(sb.avatar.bustUrl || '/brand/ip_bust.png', baseUrl);
+        sb.avatar.avatarUrl = rewriteAssetUrl(sb.avatar.avatarUrl || '/brand/ip_avatar.png', baseUrl);
+        if (sb.avatar.fullUrl) sb.avatar.fullUrl = rewriteAssetUrl(sb.avatar.fullUrl, baseUrl);
+      }
+      for (const s of sb.scenes || []) {
+        if (s.mediaUrl) s.mediaUrl = rewriteAssetUrl(s.mediaUrl, baseUrl);
+      }
+
+      const comp = await selectComposition({
+        serveUrl,
+        id: 'iPanVideo',
+        inputProps: { storyboard: sb },
+        browserExecutable,
+      });
+
+      const concurrency = parseInt(args.concurrency || process.env.IPAN_RENDER_CONCURRENCY || '2', 10);
+      let lastPct = -1;
+      await renderMedia({
+        composition: comp,
+        serveUrl,
+        codec: 'h264',
+        audioCodec: 'aac',
+        outputLocation: outPath,
+        inputProps: { storyboard: sb },
+        concurrency,
+        crf: 18,
+        pixelFormat: 'yuv420p',
+        browserExecutable,
+        onProgress: ({ progress }) => {
+          const pct = Math.round(progress * 100);
+          if (pct !== lastPct && pct % 10 === 0) {
+            lastPct = pct;
+            console.log(`[Render Progress] ${pct}%`);
+          }
+        },
+      });
+      console.log(
+        JSON.stringify({
+          ok: true,
+          mode: 'video',
+          output: outPath,
+          width: comp.width,
+          height: comp.height,
+          fps: comp.fps,
+          durationSec: Number((comp.durationInFrames / comp.fps).toFixed(2)),
+        })
+      );
+    }
+  } finally {
+    server.close();
+  }
+}
+
+main().catch((err) => {
+  console.error('[iPanStudio Renderer Error]', err);
+  process.exit(1);
+});

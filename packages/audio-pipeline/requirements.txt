@@ -1,0 +1,10 @@
+edge-tts>=7.0.0
+dashscope>=2.0.0
+yt-dlp>=2026.1.1
+auto-editor>=28.0.0
+numpy>=2.0.0
+scipy>=1.14.0
+Pillow>=11.0.0
+requests>=2.32.0
+beautifulsoup4>=4.12.0
+faster-whisper>=1.1.0

@@ -1,0 +1,232 @@
+{
+  "updated_at": "2026-12-23T01:06:42.292526",
+  "counts": {
+    "douyin": 6,
+    "bilibili": 6,
+    "total": 12
+  },
+  "items": [
+    {
+      "id": "bili_BV1XDUJzSEvg",
+      "platform": "bilibili",
+      "platform_label": "B站·影视剪辑",
+      "title": "《万家一巷》第一回｜一根面，三百里",
+      "author": "令狐本狐ovo",
+      "views": "281.3万",
+      "views_num": 2813478,
+      "likes": "24.8万",
+      "duration_sec": 306,
+      "link": "https://www.bilibili.com/video/BV1XDUJzSEvg",
+      "cover": "http://i2.hdslb.com/bfs/archive/492a8f672634d859f7f9091ecb5eebd678c74f95.jpg",
+      "viral_score": 79,
+      "tags": [
+        "影视剪辑",
+        "剪辑"
+      ],
+      "hook_tip": "命中高热科技词「剪辑」，建议前3秒直接上实机成果对比 + 大字冲击钩子",
+      "fetched_at": "2026-12-23T01:06:42.291488"
+    },
+    {
+      "id": "bili_BV1AKSwzDEug",
+      "platform": "bilibili",
+      "platform_label": "B站·搞笑",
+      "title": "当灭霸想请一天病假，贾维斯直接给他销户了【AI整活放映厅】",
+      "author": "头条号1960765322160",
+      "views": "125.1万",
+      "views_num": 1250702,
+      "likes": "12.1万",
+      "duration_sec": 81,
+      "link": "https://www.bilibili.com/video/BV1AKSwzDEug",
+      "cover": "http://i2.hdslb.com/bfs/archive/05bd6686cd4a72634dbf8e7d9d1f26c60e3a5105.jpg",
+      "viral_score": 79,
+      "tags": [
+        "搞笑",
+        "AI"
+      ],
+      "hook_tip": "命中高热科技词「AI」，建议前3秒直接上实机成果对比 + 大字冲击钩子",
+      "fetched_at": "2026-12-23T01:06:42.291488"
+    },
+    {
+      "id": "bili_BV1TJU6zaEmK",
+      "platform": "bilibili",
+      "platform_label": "B站·数码",
+      "title": "【2026·12月下电脑配置推荐】爆肝一个月！教你装机不花冤枉钱！学生党直接抄作业，从2千-5万预算，共",
+      "author": "古一搞机研究所",
+      "views": "34.4万",
+      "views_num": 343990,
+      "likes": "1.2万",
+      "duration_sec": 3483,
+      "link": "https://www.bilibili.com/video/BV1TJU6zaEmK",
+      "cover": "http://i0.hdslb.com/bfs/archive/d9f9f71f558d9a5c851c142b4a7d6e2bc6051ec9.jpg",
+      "viral_score": 74,
+      "tags": [
+        "数码",
+        "电脑"
+      ],
+      "hook_tip": "命中高热科技词「电脑」，建议前3秒直接上实机成果对比 + 大字冲击钩子",
+      "fetched_at": "2026-12-23T01:06:42.292526"
+    },
+    {
+      "id": "bili_BV1t3UfzSES5",
+      "platform": "bilibili",
+      "platform_label": "B站·影视剪辑",
+      "title": "追不上风的男人",
+      "author": "龙二井",
+      "views": "59.6万",
+      "views_num": 595508,
+      "likes": "4.3万",
+      "duration_sec": 522,
+      "link": "https://www.bilibili.com/video/BV1t3UfzSES5",
+      "cover": "http://i0.hdslb.com/bfs/archive/c2e2e2092069ecd265292b298e29be0af4852112.jpg",
+      "viral_score": 74,
+      "tags": [
+        "影视剪辑",
+        "剪辑"
+      ],
+      "hook_tip": "命中高热科技词「剪辑」，建议前3秒直接上实机成果对比 + 大字冲击钩子",
+      "fetched_at": "2026-12-23T01:06:42.291488"
+    },
+    {
+      "id": "dy_1",
+      "platform": "douyin",
+      "platform_label": "抖音热榜",
+      "title": "大学生睡觉不慎卡进栏杆中，消防紧急破拆助其脱困。@江西消防",
+      "author": "人民日报",
+      "views": "3433万",
+      "views_num": 34331310,
+      "link": "https://www.douyin.com/video/7721543344786001152",
+      "cover": "",
+      "viral_score": 67,
+      "tags": [
+        "跨界手法"
+      ],
+      "hook_tip": "跨领域爆款结构，可借用其「悬念提问/反差反转」开头嫁接到 AI 工具实测赛道",
+      "fetched_at": "2026-12-23T01:06:40.075937"
+    },
+    {
+      "id": "dy_2",
+      "platform": "douyin",
+      "platform_label": "抖音热榜",
+      "title": "真的没有影响吗#没有问题",
+      "author": "天🎱（全宇宙卖杆）",
+      "views": "2878万",
+      "views_num": 28783592,
+      "link": "https://www.douyin.com/video/7721323627065421410",
+      "cover": "",
+      "viral_score": 67,
+      "tags": [
+        "跨界手法"
+      ],
+      "hook_tip": "跨领域爆款结构，可借用其「悬念提问/反差反转」开头嫁接到 AI 工具实测赛道",
+      "fetched_at": "2026-12-23T01:06:40.075937"
+    },
+    {
+      "id": "dy_3",
+      "platform": "douyin",
+      "platform_label": "抖音热榜",
+      "title": "「沉浸式」用真翡翠做捏捏!?捏完压力更大了?! #翡翠捏捏 #可颂 #可颂宠粉福利 #颂你好",
+      "author": "奎妮在中国",
+      "views": "2784万",
+      "views_num": 27835713,
+      "link": "https://www.douyin.com/video/7720897546087910675",
+      "cover": "",
+      "viral_score": 67,
+      "tags": [
+        "跨界手法"
+      ],
+      "hook_tip": "跨领域爆款结构，可借用其「悬念提问/反差反转」开头嫁接到 AI 工具实测赛道",
+      "fetched_at": "2026-12-23T01:06:40.076943"
+    },
+    {
+      "id": "dy_4",
+      "platform": "douyin",
+      "platform_label": "抖音热榜",
+      "title": "这个技艺不能失手，会它的只剩一个70岁老人，竹海飞人 #抖音非遗年终大赏 #2026我的年度",
+      "author": "江寻千（九月）",
+      "views": "2478万",
+      "views_num": 24780125,
+      "link": "https://www.douyin.com/video/7720993152772951306",
+      "cover": "",
+      "viral_score": 67,
+      "tags": [
+        "跨界手法"
+      ],
+      "hook_tip": "跨领域爆款结构，可借用其「悬念提问/反差反转」开头嫁接到 AI 工具实测赛道",
+      "fetched_at": "2026-12-23T01:06:40.076943"
+    },
+    {
+      "id": "dy_5",
+      "platform": "douyin",
+      "platform_label": "抖音热榜",
+      "title": "#婚礼现场 #婚礼现场记录 @艳红IFBB PRO（12.20婚礼） @Ifbb Pro李笑",
+      "author": "PRO刘一博🇨🇳",
+      "views": "1997万",
+      "views_num": 19971936,
+      "link": "https://www.douyin.com/video/7721306399943146722",
+      "cover": "",
+      "viral_score": 67,
+      "tags": [
+        "跨界手法"
+      ],
+      "hook_tip": "跨领域爆款结构，可借用其「悬念提问/反差反转」开头嫁接到 AI 工具实测赛道",
+      "fetched_at": "2026-12-23T01:06:40.076943"
+    },
+    {
+      "id": "dy_6",
+      "platform": "douyin",
+      "platform_label": "抖音热榜",
+      "title": "#2026高光时刻 #抖音精选 如果幸运 会在路上遇见你～",
+      "author": "小田",
+      "views": "1717万",
+      "views_num": 17171920,
+      "link": "https://www.douyin.com/video/7721648482746892133",
+      "cover": "",
+      "viral_score": 67,
+      "tags": [
+        "跨界手法"
+      ],
+      "hook_tip": "跨领域爆款结构，可借用其「悬念提问/反差反转」开头嫁接到 AI 工具实测赛道",
+      "fetched_at": "2026-12-23T01:06:40.076943"
+    },
+    {
+      "id": "bili_BV1X4SwzKEKT",
+      "platform": "bilibili",
+      "platform_label": "B站·网络游戏",
+      "title": "《七界梦谭》公测定档1月8日 | 请神赴会，此生无忧",
+      "author": "七界梦谭",
+      "views": "427.6万",
+      "views_num": 4276439,
+      "likes": "10.4万",
+      "duration_sec": 167,
+      "link": "https://www.bilibili.com/video/BV1X4SwzKEKT",
+      "cover": "http://i1.hdslb.com/bfs/archive/49dd3474cacd8d0d41690d3d124f9088bf8670aa.jpg",
+      "viral_score": 67,
+      "tags": [
+        "网络游戏",
+        "跨界手法"
+      ],
+      "hook_tip": "跨领域爆款结构，可借用其「悬念提问/反差反转」开头嫁接到 AI 工具实测赛道",
+      "fetched_at": "2026-12-23T01:06:42.291488"
+    },
+    {
+      "id": "bili_BV1FJSKztEJR",
+      "platform": "bilibili",
+      "platform_label": "B站·日常",
+      "title": "《全自动考试》",
+      "author": "伤心欲茄222",
+      "views": "157.7万",
+      "views_num": 1577445,
+      "likes": "13.2万",
+      "duration_sec": 124,
+      "link": "https://www.bilibili.com/video/BV1FJSKztEJR",
+      "cover": "http://i0.hdslb.com/bfs/archive/a38765b73ea0c65abe43bc1be13b4e263230f256.jpg",
+      "viral_score": 67,
+      "tags": [
+        "日常",
+        "跨界手法"
+      ],
+      "hook_tip": "跨领域爆款结构，可借用其「悬念提问/反差反转」开头嫁接到 AI 工具实测赛道",
+      "fetched_at": "2026-12-23T01:06:42.291488"
+    }
+  ]
+}

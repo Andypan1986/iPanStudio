@@ -1,0 +1,45 @@
+{
+  "video": "projects\\demo-welcome\\renders\\ipan_demo_9x16_60fps.mp4",
+  "checked_at": "2026-12-23T01:29:38.252353",
+  "score": 100,
+  "passed": true,
+  "grade": "S 级旗舰交付",
+  "checks": [
+    {
+      "id": "video_spec",
+      "name": "分辨率与帧率规格",
+      "status": "pass",
+      "detail": "1080x1920 @ 60.0fps (h264)"
+    },
+    {
+      "id": "av_sync",
+      "name": "音画同步偏差检测",
+      "status": "pass",
+      "detail": "视频 48.70s / 音频 48.70s，偏差 0.004s"
+    },
+    {
+      "id": "loudness",
+      "name": "广播级响度 (-16 LUFS)",
+      "status": "pass",
+      "detail": "实测 -16.31 LUFS / True Peak -1.63 dBTP"
+    },
+    {
+      "id": "subtitles_compliance",
+      "name": "字幕节奏与平台违禁词扫描",
+      "status": "pass",
+      "detail": "共 24 条字幕，字数节奏与合规检查全部通过"
+    },
+    {
+      "id": "cutout_halo",
+      "name": "IP 透明抠图白边检测",
+      "status": "pass",
+      "detail": "边缘高亮残留率 11.2%（阈值 <12%）"
+    },
+    {
+      "id": "delivery_file",
+      "name": "成片封装体积校验",
+      "status": "pass",
+      "detail": "成品体积 13.91 MB，可直接上传抖音/视频号/B站/YouTube"
+    }
+  ]
+}

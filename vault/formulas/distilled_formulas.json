@@ -1,0 +1,84 @@
+[
+  {
+    "id": "formula_seed_xccc",
+    "source_title": "我用自建AI工作台全自动做爆款科技口播",
+    "source_platform": "douyin",
+    "source_url": "local://1.mp4",
+    "pacing": {
+      "duration_sec": 136.3,
+      "resolution": "960x528",
+      "aspect": "16:9",
+      "detected_shots": 32,
+      "avg_shot_length_sec": 4.26,
+      "pace_grade": "紧凑干货节奏(黄金区间)"
+    },
+    "distilled": {
+      "engine": "video-distilled",
+      "formula_name": "成果前置 + 三大痛点划线 + 四大核心优势拆解",
+      "hook_type": "实机作品即演示（所见即所得冲击）",
+      "hook_template": "你现在看到的这条视频，就是我用自己搭的 AI 工作台全自动做出来的！",
+      "why_viral": [
+        "开头2秒直接用本片本身作为产品效果演示，信任度瞬间拉满",
+        "明暗交替（深墨蓝痛点 vs 雾蓝霜白解法）视觉呼吸感极强",
+        "把复杂AI流程抽象成极简「扔3样东西→跑4大工序」，观众一听就懂"
+      ],
+      "emotion_curve": "成果震撼 -> 聊天框踩坑共鸣 -> 界面全景惊喜 -> 动效质感服气 -> 留言求教程",
+      "recommended_blocks": ["IP01_HeroTitle", "IP02_MythStrike", "IP03_FlowPipeline", "IP07_StepCards", "IP10_ScreenFocus", "IP11_PaperNote", "IP16_OutroCTA"],
+      "recommended_theme": "mist-editorial",
+      "cover_recipe": {
+        "template": "C02_AppleEditorial",
+        "headline_top": "这条视频",
+        "headline_focus": "AI全自动剪出来",
+        "headline_bottom": "只扔1段口播 · 4大工序全托管",
+        "badge": "IPAN STUDIO · 实机演示"
+      },
+      "skills_extracted": [
+        "3~6秒按语义起承转合分镜，严禁一页PPT念20秒",
+        "IP形象+三色品牌板全片锁定，彻底消灭拼接廉价感",
+        "审片反馈立刻写入 AGENTS.md 常驻规则，越用越默契"
+      ]
+    },
+    "created_at": "2026-12-23T00:50:00"
+  },
+  {
+    "id": "formula_seed_ryan",
+    "source_title": "三个AI组队本地视频工作室 + IndexTTS 1.5 vs 2.0 盲听实测",
+    "source_platform": "bilibili",
+    "source_url": "local://2.mp4",
+    "pacing": {
+      "duration_sec": 666.4,
+      "resolution": "960x544",
+      "aspect": "16:9",
+      "detected_shots": 148,
+      "avg_shot_length_sec": 4.5,
+      "pace_grade": "紧凑干货节奏(黄金区间)"
+    },
+    "distilled": {
+      "engine": "video-distilled",
+      "formula_name": "盲听悬念开场 + 多栏量化实测板 + 终极选型矩阵",
+      "hook_type": "悬念盲测挑战 + 99%相似度数字钩子",
+      "hook_template": "不用读稿也能拥有99%像自己的声音！戴上耳机，盲听下面两段完全一样的台词——",
+      "why_viral": [
+        "开场直接发起盲听挑战，完播率与评论区互动欲望双双爆棚",
+        "深暗赛博评测面板 + 实时频谱波形 + 精确到小数点后3位的硬核量化指标，极客感拉满",
+        "结尾给出「一图看懂终极选型矩阵」，收藏转发率极高"
+      ],
+      "emotion_curve": "悬念盲听 -> 差距震撼 -> 翻车笑场 -> 情绪戏感封神 -> 硬件算账 -> 矩阵收藏",
+      "recommended_blocks": ["IP01_HeroTitle", "IP04_CompareDeck", "IP05_AudioSpectrum", "IP06_KpiMetrics", "IP09_CodeTerminal", "IP14_ChecklistQA", "IP16_OutroCTA"],
+      "recommended_theme": "obsidian-cyber",
+      "cover_recipe": {
+        "template": "C03_CyberHud",
+        "headline_top": "扔一段10秒口播",
+        "headline_focus": "99%克隆你声音",
+        "headline_bottom": "全自动配音 · 解说 · 动态字幕",
+        "badge": "VOICE LAB · 实测对决"
+      },
+      "skills_extracted": [
+        "多Agent共享同一本地目录协作，告别复制粘贴当传话筒",
+        "前置文本发音规范化清洗(v14.3.8 / GPT-4o)，是AI口播不翻车的真正护城河",
+        "真实音量包络RMS驱动角落IP张闭嘴，不露脸也有极强陪伴感"
+      ]
+    },
+    "created_at": "2026-12-23T00:52:00"
+  }
+]
