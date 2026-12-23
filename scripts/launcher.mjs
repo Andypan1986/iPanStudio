@@ -45,12 +45,13 @@ function findWindowsChrome() {
   return candidates.find((p) => fs.existsSync(p)) || null;
 }
 
-function openBrowser(targetUrl) {
+function openBrowser(targetUrl, appMode = false) {
   if (process.platform === 'win32') {
     const chromePath = findWindowsChrome();
     if (chromePath) {
-      console.log(`[Open] Launching Google Chrome -> ${targetUrl}`);
-      const chrome = spawn(chromePath, [targetUrl], {
+      const chromeArgs = appMode ? [`--app=${targetUrl}`] : [targetUrl];
+      console.log(`[Open] Launching Google Chrome${appMode ? ' (App Mode)' : ''} -> ${targetUrl}`);
+      const chrome = spawn(chromePath, chromeArgs, {
         detached: true,
         stdio: 'ignore',
       });
@@ -59,11 +60,15 @@ function openBrowser(targetUrl) {
     }
     execFile('cmd.exe', ['/c', 'start', '', targetUrl], { windowsHide: true });
   } else if (process.platform === 'darwin') {
-    execFile('open', ['-a', 'Google Chrome', targetUrl], (err) => {
+    const chromeArgs = appMode
+      ? ['-na', 'Google Chrome', '--args', `--app=${targetUrl}`]
+      : ['-a', 'Google Chrome', targetUrl];
+    execFile('open', chromeArgs, (err) => {
       if (err) execFile('open', [targetUrl]);
     });
   } else {
-    execFile('google-chrome', [targetUrl], (err) => {
+    const chromeArgs = appMode ? [`--app=${targetUrl}`] : [targetUrl];
+    execFile('google-chrome', chromeArgs, (err) => {
       if (err) execFile('xdg-open', [targetUrl]);
     });
   }
@@ -73,13 +78,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   const noOpen = process.argv.includes('--no-open');
+  const appMode = process.argv.includes('--app') || process.env.IPAN_CHROME_APP === '1';
   console.log('==========================================');
   console.log('  iPanStudio Workbench Launcher');
   console.log('==========================================');
 
   if (await checkHealth()) {
     console.log(`[OK] Server already running at ${URL}`);
-    if (!noOpen) openBrowser(URL);
+    if (!noOpen) openBrowser(URL, appMode);
     return;
   }
 
@@ -135,7 +141,7 @@ async function main() {
 
   console.log(`[OK] iPanStudio is live at ${URL} (PID ${child.pid})`);
   if (!noOpen) {
-    openBrowser(URL);
+    openBrowser(URL, appMode);
   }
 }
 

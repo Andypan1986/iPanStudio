@@ -73,7 +73,12 @@ cd iPanStudio
 # 2. 按需配置 .env（配置 DASHSCOPE_API_KEY 可解锁 CosyVoice v3.5 克隆与 Qwen 深度拆解；不配也能用 Edge-TTS 免费跑通！）
 copy .env.example .env
 
-# 3. 一键启动 Web 工作台 (http://127.0.0.1:5178)
+# 3. 创建桌面/开始菜单快捷方式并在 Google Chrome 中一键启动 (http://127.0.0.1:3818)
+.\scripts\install_shortcut.bat
+# 如需无地址栏的 Chrome 独立应用窗口模式，可加 -AppMode：
+# .\scripts\install_shortcut.bat -AppMode
+
+# 或直接启动（已创建快捷方式后双击桌面 iPanStudio 图标即可）
 .\scripts\start.ps1
 ```
 

@@ -7,7 +7,7 @@
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-ROOT = Path("F:/iPanStudio")
+ROOT = Path(__file__).resolve().parent.parent
 AVATAR_SRC = ROOT / "vault" / "brand" / "ip_avatar.png"
 ICO_OUT = ROOT / "scripts" / "ipanstudio.ico"
 

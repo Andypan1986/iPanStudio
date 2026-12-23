@@ -23,4 +23,10 @@ if (-not (Test-Path "$Root\.env")) {
     Write-Host "已生成 .env 配置文件，请按需填入 API Key。" -ForegroundColor Yellow
 }
 
-Write-Host "✅ iPanStudio 安装完成！运行 .\scripts\start.ps1 即可启动工作台。" -ForegroundColor Green
+try {
+    & "$Root\scripts\create_shortcut.ps1"
+} catch {
+    Write-Host "[提示] 快捷方式自动创建跳过，可稍后双击 scripts\install_shortcut.bat 创建: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+
+Write-Host "✅ iPanStudio 安装完成！双击桌面 iPanStudio 快捷方式，或运行 .\scripts\start.ps1 即可在 Chrome 中启动工作台。" -ForegroundColor Green
