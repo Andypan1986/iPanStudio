@@ -64,7 +64,7 @@ iPanStudio/
 ### Windows 一键安装与启动
 
 ```powershell
-git clone https://github.com/<your-username>/iPanStudio.git
+git clone https://github.com/Andypan1986/iPanStudio.git
 cd iPanStudio
 
 # 1. 一键安装隔离 Python 虚拟环境与 Node 依赖
