@@ -11,6 +11,36 @@ async function req<T = any>(url: string, options?: RequestInit): Promise<T> {
 
 export const api = {
   health: () => req('/api/health'),
+  startOneClick: (payload: {
+    mode: 'narration' | 'topic' | 'existing';
+    file?: File;
+    topic?: string;
+    projectId?: string;
+    aspect: string;
+    theme: string;
+    fps: number;
+    captionStyle?: string;
+    defaultTransition?: string;
+    cutSilence?: boolean;
+    voiceEngine?: string;
+    featuredBlocks?: string[];
+  }) => {
+    const fd = new FormData();
+    fd.append('mode', payload.mode);
+    if (payload.file) fd.append('media', payload.file);
+    if (payload.topic) fd.append('topic', payload.topic);
+    if (payload.projectId) fd.append('projectId', payload.projectId);
+    fd.append('aspect', payload.aspect);
+    fd.append('theme', payload.theme);
+    fd.append('fps', String(payload.fps));
+    if (payload.captionStyle) fd.append('captionStyle', payload.captionStyle);
+    if (payload.defaultTransition) fd.append('defaultTransition', payload.defaultTransition);
+    if (payload.cutSilence !== undefined) fd.append('cutSilence', String(payload.cutSilence));
+    if (payload.voiceEngine) fd.append('voiceEngine', payload.voiceEngine);
+    if (payload.featuredBlocks?.length) fd.append('featuredBlocks', JSON.stringify(payload.featuredBlocks));
+    return req('/api/pipeline/one-click', { method: 'POST', body: fd });
+  },
+  getJob: (jobId: string) => req(`/api/jobs/${jobId}`),
   listProjects: () => req('/api/projects'),
   getProject: (id: string) => req(`/api/projects/${id}`),
   createFromTopic: (payload: any) =>

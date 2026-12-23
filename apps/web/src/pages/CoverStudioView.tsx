@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Thumbnail } from '@remotion/player';
 import {
   ASPECT_PRESETS,
   AspectRatioKey,
@@ -215,16 +216,16 @@ export const CoverStudioView: React.FC<{
             height: Math.round(preset.height * previewScale),
           }}
         >
-          <div
-            style={{
-              width: preset.width,
-              height: preset.height,
-              transform: `scale(${previewScale})`,
-              transformOrigin: 'top left',
-            }}
-          >
-            <CoverRenderer config={config} />
-          </div>
+          <Thumbnail
+            component={CoverRenderer}
+            compositionWidth={preset.width}
+            compositionHeight={preset.height}
+            frameToDisplay={0}
+            durationInFrames={1}
+            fps={30}
+            inputProps={{ config }}
+            style={{ width: '100%', height: '100%' }}
+          />
         </div>
 
         {exported.length > 0 && (
