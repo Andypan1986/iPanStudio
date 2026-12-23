@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+/**
+ * iPanStudio Native Detached Launcher (Windows / macOS / Linux)
+ * - Zero PowerShell encoding / ExecutionPolicy issues
+ * - Uses native detached process + direct file descriptor logs (never killed when launcher exits)
+ * - Direct local TCP health check (completely bypasses system HTTP proxy)
+ * - Opens browser ONLY after HTTP 200 is confirmed on 127.0.0.1:3818
+ */
+import { execFile, spawn } from 'child_process';
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const PORT = Number(process.env.IPAN_PORT || 3818);
+const URL = `http://127.0.0.1:${PORT}`;
+const HEALTH_URL = `${URL}/api/health`;
+
+function checkHealth() {
+  return new Promise((resolve) => {
+    const req = http.get(HEALTH_URL, { timeout: 1500 }, (res) => {
+      let body = '';
+      res.on('data', (c) => (body += c));
+      res.on('end', () => resolve(res.statusCode === 200 && body.includes('"ok":true')));
+    });
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(false);
+    });
+  });
+}
+
+function openBrowser(targetUrl) {
+  if (process.platform === 'win32') {
+    execFile('cmd.exe', ['/c', 'start', '', targetUrl], { windowsHide: true });
+  } else if (process.platform === 'darwin') {
+    execFile('open', [targetUrl]);
+  } else {
+    execFile('xdg-open', [targetUrl]);
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function main() {
+  const noOpen = process.argv.includes('--no-open');
+  console.log('==========================================');
+  console.log('  iPanStudio Workbench Launcher');
+  console.log('==========================================');
+
+  if (await checkHealth()) {
+    console.log(`[OK] Server already running at ${URL}`);
+    if (!noOpen) openBrowser(URL);
+    return;
+  }
+
+  const distIndex = path.join(ROOT, 'apps', 'web', 'dist', 'index.html');
+  if (!fs.existsSync(distIndex)) {
+    console.log('[Build] Building web UI...');
+    const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    await new Promise((resolve, reject) => {
+      const b = spawn(npmBin, ['run', 'build', '-w', 'apps/web'], { cwd: ROOT, stdio: 'inherit', shell: true });
+      b.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`Web build failed (${code})`))));
+    });
+  }
+
+  const cacheDir = path.join(ROOT, '.cache');
+  fs.mkdirSync(cacheDir, { recursive: true });
+  const outLog = path.join(cacheDir, 'server_stdout.log');
+  const errLog = path.join(cacheDir, 'server_stderr.log');
+  const outFd = fs.openSync(outLog, 'a');
+  const errFd = fs.openSync(errLog, 'a');
+
+  const tsxCli = path.join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  const serverEntry = path.join(ROOT, 'apps', 'server', 'src', 'index.ts');
+
+  console.log(`[Start] Launching detached iPanStudio server on port ${PORT}...`);
+  const child = spawn(process.execPath, [tsxCli, serverEntry], {
+    cwd: ROOT,
+    detached: true,
+    windowsHide: true,
+    stdio: ['ignore', outFd, errFd],
+    env: { ...process.env, IPAN_PORT: String(PORT) },
+  });
+  child.unref();
+
+  let ready = false;
+  for (let i = 0; i < 40; i++) {
+    await sleep(350);
+    if (await checkHealth()) {
+      ready = true;
+      break;
+    }
+  }
+
+  fs.closeSync(outFd);
+  fs.closeSync(errFd);
+
+  if (!ready) {
+    console.error(`[ERROR] Server did not become ready. Check ${errLog}`);
+    if (fs.existsSync(errLog)) {
+      console.error(fs.readFileSync(errLog, 'utf-8').slice(-800));
+    }
+    process.exit(1);
+  }
+
+  console.log(`[OK] iPanStudio is live at ${URL} (PID ${child.pid})`);
+  if (!noOpen) {
+    openBrowser(URL);
+  }
+}
+
+main().catch((err) => {
+  console.error('[FATAL]', err);
+  process.exit(1);
+});
