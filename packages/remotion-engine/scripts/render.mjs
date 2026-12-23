@@ -179,13 +179,15 @@ async function main() {
       if (args.aspect) sb.aspect = args.aspect;
       if (args.fps) sb.fps = parseInt(args.fps, 10);
 
-      // 加载真实 60fps RMS、连续平滑口型开合度 mouth_open 与语势曲线 prosody
+      // 加载真实 60fps RMS、连续平滑口型开合度、8音素 Viseme 与自然眨眼曲线
       if (sb.audio?.rmsPath && fs.existsSync(sb.audio.rmsPath)) {
         const rmsJson = JSON.parse(fs.readFileSync(sb.audio.rmsPath, 'utf-8'));
         sb.audio.rmsData = rmsJson.rms || [];
         sb.audio.mouthData = rmsJson.mouth || [];
         sb.audio.mouthOpenData = rmsJson.mouth_open || [];
         sb.audio.prosodyData = rmsJson.prosody || [];
+        sb.audio.visemeData = rmsJson.visemes || [];
+        sb.audio.blinkData = rmsJson.blink || [];
       }
       if (sb.audio?.masterPath && fs.existsSync(sb.audio.masterPath)) {
         sb.audio.masterUrl = rewriteAssetUrl(sb.audio.masterPath, baseUrl);
@@ -203,6 +205,32 @@ async function main() {
           sb.avatar.mouthFrames = defaultMouth.map((f) => rewriteAssetUrl(`/brand/mouth/${f}`, baseUrl));
         } else if (sb.avatar.mouthFrames) {
           sb.avatar.mouthFrames = sb.avatar.mouthFrames.map((u) => rewriteAssetUrl(u, baseUrl));
+        }
+        // 自动挂载 8 音素 Viseme + 眨眼图集供精准离线对口型使用
+        const visemeDir = path.join(REPO_ROOT, 'vault', 'brand', 'visemes');
+        if (fs.existsSync(visemeDir)) {
+          const vMap = {};
+          for (const f of fs.readdirSync(visemeDir)) {
+            if (f.startsWith('viseme_') && f.endsWith('.png')) {
+              const key = f.replace('viseme_', '').replace('.png', '');
+              vMap[key] = rewriteAssetUrl(`/brand/visemes/${f}`, baseUrl);
+            }
+          }
+          if (Object.keys(vMap).length >= 6) sb.avatar.visemeFrames = vMap;
+        }
+        // 自动挂载 AI 电影级活体对口型视频（wan2.2-s2v 生成的 talking_avatar.mp4 / alpha.webm）
+        const projAudioDir = path.join(path.dirname(sbPath), 'audio');
+        const talkingMp4 = path.join(projAudioDir, 'talking_avatar.mp4');
+        const talkingAlpha = path.join(projAudioDir, 'talking_avatar_alpha.webm');
+        if (sb.avatar.talkingVideoUrl) {
+          sb.avatar.talkingVideoUrl = rewriteAssetUrl(sb.avatar.talkingVideoUrl, baseUrl);
+        } else if (fs.existsSync(talkingMp4)) {
+          sb.avatar.talkingVideoUrl = rewriteAssetUrl(talkingMp4, baseUrl);
+        }
+        if (sb.avatar.talkingAlphaUrl) {
+          sb.avatar.talkingAlphaUrl = rewriteAssetUrl(sb.avatar.talkingAlphaUrl, baseUrl);
+        } else if (fs.existsSync(talkingAlpha)) {
+          sb.avatar.talkingAlphaUrl = rewriteAssetUrl(talkingAlpha, baseUrl);
         }
         const exprDir = path.join(REPO_ROOT, 'vault', 'brand', 'expressions');
         if (fs.existsSync(exprDir)) {

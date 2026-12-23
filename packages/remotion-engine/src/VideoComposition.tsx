@@ -2,7 +2,8 @@ import React from 'react';
 import { AbsoluteFill, Audio, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { MotionBlockId, SceneItem, SfxId, StoryboardData, TransitionId } from './types/storyboard';
 import { STUDIO_THEMES } from './themes/presets';
-import { AvatarPresenter, BrandChrome, DynamicCaptions } from './components/Overlays';
+import { BrandChrome, DynamicCaptions } from './components/Overlays';
+import { DynamicStageAvatar } from './components/DynamicStageAvatar';
 import {
   BlockProps,
   IP01_HeroTitle,
@@ -148,6 +149,8 @@ const SceneWrapper: React.FC<{
         ? storyboard.avatar.expressions[scene.emotion]
         : storyboard.avatar.bustUrl)
     : undefined;
+  // 若全局灵动舞台人物启用了 C位/破框模式，开场与结尾不再重复渲染静态立绘，改由活体灵动人物独挑大梁！
+  const avoidDuplicateStaticHero = Boolean(storyboard.avatar?.enabled && (storyboard.avatar.talkingVideoUrl || storyboard.avatar.visemeFrames));
 
   return (
     <AbsoluteFill>
@@ -182,7 +185,7 @@ const SceneWrapper: React.FC<{
           theme={theme}
           isPortrait={isPortrait}
           rmsSlice={rmsSlice}
-          avatarBustUrl={heroAvatarUrl}
+          avatarBustUrl={avoidDuplicateStaticHero ? undefined : heroAvatarUrl}
         />
       </div>
 
@@ -195,22 +198,6 @@ const SceneWrapper: React.FC<{
             pointerEvents: 'none',
             zIndex: 80,
           }}
-        />
-      )}
-
-      {/* 角落 3D IP 电影级舒缓自然连续对口型浮窗 */}
-      {storyboard.avatar?.enabled && scene.showAvatar !== false && (
-        <AvatarPresenter
-          avatarUrl={storyboard.avatar.avatarUrl || storyboard.avatar.bustUrl}
-          mouthFrames={storyboard.avatar.mouthFrames}
-          expressions={storyboard.avatar.expressions}
-          rms={rmsSlice}
-          mouth={mouthSlice}
-          mouthOpen={mouthOpenSlice}
-          prosody={prosodySlice}
-          emotion={scene.emotion || 'explain'}
-          theme={theme}
-          name={storyboard.avatar.name}
         />
       )}
     </AbsoluteFill>
@@ -272,6 +259,9 @@ export const VideoComposition: React.FC<{ storyboard: StoryboardData }> = ({ sto
           </Sequence>
         );
       })}
+
+      {/* 全局舞台灵动 3D 主播：支持 AI 电影活体视频 & 8音素精准对口型，镜间丝滑弹簧变大缩小变形移位！ */}
+      <DynamicStageAvatar storyboard={storyboard} />
 
       <DynamicCaptions
         subtitles={storyboard.subtitles || []}

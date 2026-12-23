@@ -76,6 +76,46 @@ export type AvatarEmotion =
   | 'focus'
   | 'approve';
 
+export type AvatarShape =
+  | 'auto'
+  | 'cutout'
+  | 'circle'
+  | 'squircle'
+  | 'portrait-card'
+  | 'hexagon'
+  | 'cinema-hero';
+
+export type AvatarPosition =
+  | 'auto'
+  | 'bottom-left'
+  | 'bottom-right'
+  | 'top-right'
+  | 'center-right'
+  | 'center-left'
+  | 'center-stage';
+
+export type LipSyncMode = 'ai-video' | 'phoneme-viseme';
+
+export const AVATAR_SHAPES: Array<{ id: AvatarShape; name: string; desc: string }> = [
+  { id: 'auto', name: '✨ 随场景自动变形', desc: '开场破框迎宾 · 演示圆窗避让 · 金句六边形特写' },
+  { id: 'cutout', name: '破框透明立绘（无框）', desc: '彻底去边框，人物像大UP主抠像直接与画面互动' },
+  { id: 'circle', name: '霓虹呼吸圆窗', desc: '经典发光圆框 + 声波环' },
+  { id: 'squircle', name: '苹果超椭圆玻璃窗', desc: '柔和圆角磨砂科技画框' },
+  { id: 'portrait-card', name: '电影竖卡人物窗', desc: '3:4 电影感半身主持画框' },
+  { id: 'hexagon', name: '赛博六边形 HUD 舱', desc: '硬核科技感多边形切框' },
+  { id: 'cinema-hero', name: 'C 位大屏主角特写', desc: '大尺寸主角主持视角，视觉拉满' },
+];
+
+export const AVATAR_POSITIONS: Array<{ id: AvatarPosition; name: string }> = [
+  { id: 'auto', name: '✨ 智能导演自动运镜移位' },
+  { id: 'bottom-left', name: '左下角' },
+  { id: 'bottom-right', name: '右下角' },
+  { id: 'top-right', name: '右上角（避让底部字幕）' },
+  { id: 'center-right', name: '右侧中景主持' },
+  { id: 'center-left', name: '左侧中景主持' },
+  { id: 'center-stage', name: '中央 C 位大屏特写' },
+];
+
 export interface SceneItem {
   id: string;
   block: MotionBlockId;
@@ -107,6 +147,9 @@ export interface SceneItem {
   mediaType?: 'image' | 'video';
   focusPoint?: { x: number; y: number; zoom: number; label?: string };
   showAvatar?: boolean;
+  avatarShape?: AvatarShape;
+  avatarPosition?: AvatarPosition;
+  avatarScale?: number;
 }
 
 export interface SubtitleWord {
@@ -161,7 +204,14 @@ export interface StoryboardData {
     fullUrl?: string;
     turnaroundUrl?: string;
     mouthFrames?: [string, string, string, string];
+    visemeFrames?: Record<string, string>;
     expressions?: Record<string, string>;
+    talkingVideoUrl?: string;
+    talkingAlphaUrl?: string;
+    lipSyncMode?: LipSyncMode;
+    shape?: AvatarShape;
+    position?: AvatarPosition;
+    scale?: number;
     name: string;
   };
   audio?: {
@@ -174,6 +224,8 @@ export interface StoryboardData {
     mouthData?: number[];
     mouthOpenData?: number[];
     prosodyData?: number[];
+    visemeData?: string[];
+    blinkData?: number[];
     lufs?: number;
     engine?: string;
   };

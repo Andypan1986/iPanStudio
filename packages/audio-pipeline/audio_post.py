@@ -296,11 +296,17 @@ def main():
     elif args.cmd == "mix-bgm":
         print(json.dumps(mix_bgm_with_ducking(args.voice, args.bgm, args.output, args.gain_db), ensure_ascii=False, indent=2))
     elif args.cmd == "rms":
-        subs = None
-        if args.subtitles and os.path.exists(args.subtitles):
-            with open(args.subtitles, "r", encoding="utf-8") as f:
-                subs = json.load(f)
-        print(json.dumps(extract_rms_envelope(args.input, args.output, args.fps, subtitles=subs), ensure_ascii=False, indent=2))
+        try:
+            from phoneme_lipsync import compute_phoneme_lipsync
+
+            res = compute_phoneme_lipsync(args.input, args.output, args.fps, args.subtitles)
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        except Exception:
+            subs = None
+            if args.subtitles and os.path.exists(args.subtitles):
+                with open(args.subtitles, "r", encoding="utf-8") as f:
+                    subs = json.load(f)
+            print(json.dumps(extract_rms_envelope(args.input, args.output, args.fps, subtitles=subs), ensure_ascii=False, indent=2))
     elif args.cmd == "measure":
         info = measure_loudness(args.input)
         info["duration_sec"] = get_audio_duration(args.input)

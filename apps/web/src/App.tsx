@@ -71,6 +71,7 @@ export default function App() {
   const [defaultTransition, setDefaultTransition] = useState<TransitionId>('smooth-slide');
   const [activeTemplateId, setActiveTemplateId] = useState<string>('ai-tool-review');
   const [cutSilence, setCutSilence] = useState<boolean>(true);
+  const [aiTalkingAvatar, setAiTalkingAvatar] = useState<boolean>(true);
   const [creatingMsg, setCreatingMsg] = useState<string | null>(null);
   const [autoClipResult, setAutoClipResult] = useState<any>(null);
 
@@ -144,6 +145,7 @@ export default function App() {
         captionStyle: mode === 'existing' ? storyboard.captionStyle : captionStyle,
         defaultTransition: mode === 'existing' ? storyboard.defaultTransition : defaultTransition,
         cutSilence,
+        aiTalkingAvatar,
         featuredBlocks: tpl?.featuredBlocks,
       });
       setActiveJobId(res.jobId);
@@ -419,15 +421,26 @@ export default function App() {
                         icon={<Mic className="w-5 h-5" />}
                       />
                     )}
-                    <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={cutSilence}
-                        onChange={(e) => setCutSilence(e.target.checked)}
-                        className="accent-emerald-400"
-                      />
-                      自动剪除停顿气口与死静音（推荐，显著提升完播率）
-                    </label>
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={cutSilence}
+                          onChange={(e) => setCutSilence(e.target.checked)}
+                          className="accent-emerald-400"
+                        />
+                        自动剪除停顿气口与死静音
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer text-cyan-300 font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={aiTalkingAvatar}
+                          onChange={(e) => setAiTalkingAvatar(e.target.checked)}
+                          className="accent-cyan-400"
+                        />
+                        🎬 启用 AI 电影级活体对口型（Wan2.2-S2V 真实唇形+眨眼+手势+随场景缩放变形）
+                      </label>
+                    </div>
                   </div>
                 )}
 

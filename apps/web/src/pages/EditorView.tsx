@@ -2,8 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Player, PlayerRef } from '@remotion/player';
 import {
   ASPECT_PRESETS,
+  AVATAR_POSITIONS,
+  AVATAR_SHAPES,
   AspectRatioKey,
+  AvatarPosition,
+  AvatarShape,
   CaptionStyleId,
+  LipSyncMode,
   MOTION_BLOCK_CATALOG,
   MotionBlockId,
   SFX_CATALOG,
@@ -84,6 +89,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
   const [pickerMode, setPickerMode] = useState<'visual' | 'bgm' | null>(null);
   const [voiceEngine, setVoiceEngine] = useState<'auto' | 'cosyvoice' | 'indextts' | 'edge'>('auto');
   const [analyzeScreenOnDrop, setAnalyzeScreenOnDrop] = useState(true);
+  const [s2vRes, setS2vRes] = useState<'480P' | '720P'>('480P');
 
   // 交付台状态
   const [publishKit, setPublishKit] = useState<any>(initialPublishKit || null);
@@ -214,15 +220,44 @@ export const EditorView: React.FC<EditorViewProps> = ({
   };
 
   const handleQuickVoiceOnly = async () => {
-    setBusyMsg('正在执行发音清洗 → 克隆配音 → -16 LUFS 响度对齐 → 生成词级字幕与流畅口型...');
+    setBusyMsg('正在执行发音清洗 → 克隆配音 → -16 LUFS 响度对齐 → 生成 8 音素精准口型与词级字幕...');
     try {
       await api.saveStoryboard(storyboard.projectId, storyboard);
       const res = await api.voiceStoryboard(storyboard.projectId, { engine: voiceEngine, fps });
       const ref = await api.getProject(storyboard.projectId);
       onChange(ref.storyboard);
-      onNotify(`✅ 配音与流畅口型已同步（${res.result.engine_used} · ${res.result.lufs} LUFS）`);
+      onNotify(`✅ 配音与 8 音素精准口型已同步（${res.result.engine_used} · ${res.result.lufs} LUFS）`);
     } catch (e: any) {
       onNotify(`❌ 配音失败: ${e.message}`);
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const handleGenerateAiTalkingAvatar = async () => {
+    setBusyMsg(`正在调用阿里通义 Wan2.2-S2V (${s2vRes}) 生成电影级 AI 活体对口型视频（真实唇形 + 眨眼 + 手势 + 绿幕透明抠像）...`);
+    try {
+      await api.saveStoryboard(storyboard.projectId, storyboard);
+      await api.generateTalkingAvatar(storyboard.projectId, s2vRes, Math.min(30, fps));
+      const ref = await api.getProject(storyboard.projectId);
+      onChange(ref.storyboard);
+      onNotify('🎬 电影级 AI 活体对口型视频已激活！点击空格播放立享真实皮克斯级唇形、眨眼与手势！');
+    } catch (e: any) {
+      onNotify(`❌ AI 活体对口型生成失败: ${e.message}`);
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const handleRefreshPhonemes = async () => {
+    setBusyMsg('正在用 pypinyin + Rhubarb 声学音素对齐器重算 8 大精准嘴型与自然眨眼曲线...');
+    try {
+      const r = await api.refreshPhonemes(storyboard.projectId);
+      const ref = await api.getProject(storyboard.projectId);
+      onChange(ref.storyboard);
+      onNotify(`✅ 8 音素精准对口型重算完成（引擎：${r.result?.engine}）`);
+    } catch (e: any) {
+      onNotify(`❌ 音素对齐失败: ${e.message}`);
     } finally {
       setBusyMsg(null);
     }
@@ -529,6 +564,97 @@ export const EditorView: React.FC<EditorViewProps> = ({
 
                 {leftTab === 'media' && (
                   <div className="space-y-4">
+                    {/* 双核精准对口型与灵动人物导演总控 */}
+                    <div className="rounded-xl bg-gradient-to-b from-sky-500/10 to-indigo-500/5 border border-sky-400/30 p-3 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-mono font-bold text-sky-300">🎭 双核精准对口型引擎</span>
+                        {storyboard.avatar?.talkingVideoUrl ? (
+                          <span className="text-[10px] font-mono text-emerald-400 font-bold">● AI活体已就绪</span>
+                        ) : (
+                          <span className="text-[10px] font-mono text-amber-300">● 8音素实时中</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={s2vRes}
+                          onChange={(e) => setS2vRes(e.target.value as '480P' | '720P')}
+                          className="bg-[#0B0E16] border border-white/15 rounded-lg px-2 py-1.5 text-[11px] font-mono text-sky-300"
+                        >
+                          <option value="480P">480P 极速</option>
+                          <option value="720P">720P 高清</option>
+                        </select>
+                        <button
+                          onClick={handleGenerateAiTalkingAvatar}
+                          disabled={!!busyMsg}
+                          className="flex-1 py-1.5 px-2.5 rounded-lg bg-gradient-to-r from-sky-400 to-cyan-400 hover:brightness-110 text-slate-950 text-[11px] font-black disabled:opacity-50"
+                        >
+                          🎬 生成 AI 电影活体口型
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={storyboard.avatar?.lipSyncMode || (storyboard.avatar?.talkingVideoUrl ? 'ai-video' : 'phoneme-viseme')}
+                          onChange={(e) =>
+                            onChange({
+                              ...storyboard,
+                              avatar: {
+                                ...(storyboard.avatar || { enabled: true, bustUrl: '/static/brand/ip_bust.png', avatarUrl: '/static/brand/ip_avatar.png', name: 'iPan AI' }),
+                                lipSyncMode: e.target.value as LipSyncMode,
+                              },
+                            })
+                          }
+                          className="flex-1 bg-[#0B0E16] border border-white/10 rounded-lg px-2 py-1 text-[11px] text-slate-200"
+                        >
+                          <option value="ai-video">优先：AI 电影活体视频 (Wan2.2-S2V)</option>
+                          <option value="phoneme-viseme">本地：8 音素 Viseme + 眨眼</option>
+                        </select>
+                        <button
+                          onClick={handleRefreshPhonemes}
+                          disabled={!!busyMsg}
+                          className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] text-slate-200 shrink-0"
+                          title="重算 8 音素与眨眼曲线"
+                        >
+                          ⚡ 重算音素
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 pt-1">
+                        <select
+                          value={storyboard.avatar?.shape || 'auto'}
+                          onChange={(e) =>
+                            onChange({
+                              ...storyboard,
+                              avatar: {
+                                ...(storyboard.avatar || { enabled: true, bustUrl: '/static/brand/ip_bust.png', avatarUrl: '/static/brand/ip_avatar.png', name: 'iPan AI' }),
+                                shape: e.target.value as AvatarShape,
+                              },
+                            })
+                          }
+                          className="bg-[#0B0E16] border border-white/10 rounded-lg px-2 py-1 text-[11px] text-cyan-200"
+                        >
+                          {AVATAR_SHAPES.map((s) => (
+                            <option key={s.id} value={s.id}>{s.name}</option>
+                          ))}
+                        </select>
+                        <select
+                          value={storyboard.avatar?.position || 'auto'}
+                          onChange={(e) =>
+                            onChange({
+                              ...storyboard,
+                              avatar: {
+                                ...(storyboard.avatar || { enabled: true, bustUrl: '/static/brand/ip_bust.png', avatarUrl: '/static/brand/ip_avatar.png', name: 'iPan AI' }),
+                                position: e.target.value as AvatarPosition,
+                              },
+                            })
+                          }
+                          className="bg-[#0B0E16] border border-white/10 rounded-lg px-2 py-1 text-[11px] text-emerald-200"
+                        >
+                          {AVATAR_POSITIONS.map((p) => (
+                            <option key={p.id} value={p.id}>{p.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
                     {/* 全片口播替换 / 克隆配音 */}
                     <div className="space-y-2">
                       <div className="text-[11px] font-mono font-bold text-slate-400 uppercase">全片人声与配音</div>
@@ -712,7 +838,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
               </div>
 
               <div className="text-[11px] text-slate-500 font-mono">
-                空格 Space 播放/暂停 · 点击下方时间轴任意分镜或字幕瞬间定位 · 流畅交叉溶解自然口型已启用
+                空格 Space 播放/暂停 · 人物随场景自动弹簧飞移缩放变形 · {storyboard.avatar?.talkingVideoUrl && storyboard.avatar?.lipSyncMode !== 'phoneme-viseme' ? 'AI 电影活体对口型已激活' : '8 音素 Viseme + 真实眨眼已启用'}
               </div>
             </section>
 
@@ -783,6 +909,73 @@ export const EditorView: React.FC<EditorViewProps> = ({
                       />
                       录屏拖入时自动识别放大焦点
                     </label>
+                  </div>
+
+                  {/* 分组 1.5：本镜人物灵动舞台运镜（形状 / 站位 / 变大缩放） */}
+                  <div className="space-y-2.5 pt-3 border-t border-white/10">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-mono font-bold text-cyan-400">🎭 本镜人物形状 · 站位 · 缩放</span>
+                      <label className="flex items-center gap-1 text-[10px] text-slate-400 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={activeScene.showAvatar !== false}
+                          onChange={(e) => updateScene(selectedIdx, { showAvatar: e.target.checked })}
+                          className="accent-sky-400"
+                        />
+                        出镜
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] text-slate-500 block mb-1">人物外形形状</label>
+                        <select
+                          value={activeScene.avatarShape || ''}
+                          onChange={(e) =>
+                            updateScene(selectedIdx, {
+                              avatarShape: e.target.value ? (e.target.value as AvatarShape) : undefined,
+                            })
+                          }
+                          className="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-[11px] text-cyan-200"
+                        >
+                          <option value="">✨ 自动随场景变形</option>
+                          {AVATAR_SHAPES.filter((s) => s.id !== 'auto').map((s) => (
+                            <option key={s.id} value={s.id}>{s.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-500 block mb-1">舞台站位运镜</label>
+                        <select
+                          value={activeScene.avatarPosition || ''}
+                          onChange={(e) =>
+                            updateScene(selectedIdx, {
+                              avatarPosition: e.target.value ? (e.target.value as AvatarPosition) : undefined,
+                            })
+                          }
+                          className="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-[11px] text-emerald-200"
+                        >
+                          <option value="">✨ 自动导演运镜</option>
+                          {AVATAR_POSITIONS.filter((p) => p.id !== 'auto').map((p) => (
+                            <option key={p.id} value={p.id}>{p.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                      <span className="shrink-0">大小缩放</span>
+                      <input
+                        type="range"
+                        min="0.6"
+                        max="2.0"
+                        step="0.05"
+                        value={activeScene.avatarScale ?? 1.1}
+                        onChange={(e) => updateScene(selectedIdx, { avatarScale: parseFloat(e.target.value) })}
+                        className="flex-1 accent-cyan-400"
+                      />
+                      <span className="font-mono text-cyan-300 w-10 text-right">
+                        {(activeScene.avatarScale ?? 1.1).toFixed(2)}x
+                      </span>
+                    </div>
                   </div>
 
                   {/* 分组 2：动效、转场与音效 */}

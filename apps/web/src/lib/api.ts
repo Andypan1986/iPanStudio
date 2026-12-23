@@ -23,6 +23,7 @@ export const api = {
     defaultTransition?: string;
     cutSilence?: boolean;
     voiceEngine?: string;
+    aiTalkingAvatar?: boolean;
     featuredBlocks?: string[];
   }) => {
     const fd = new FormData();
@@ -37,6 +38,7 @@ export const api = {
     if (payload.defaultTransition) fd.append('defaultTransition', payload.defaultTransition);
     if (payload.cutSilence !== undefined) fd.append('cutSilence', String(payload.cutSilence));
     if (payload.voiceEngine) fd.append('voiceEngine', payload.voiceEngine);
+    if (payload.aiTalkingAvatar !== undefined) fd.append('aiTalkingAvatar', String(payload.aiTalkingAvatar));
     if (payload.featuredBlocks?.length) fd.append('featuredBlocks', JSON.stringify(payload.featuredBlocks));
     return req('/api/pipeline/one-click', { method: 'POST', body: fd });
   },
@@ -73,6 +75,14 @@ export const api = {
     }),
   getVaultMedia: () => req('/api/vault/media'),
   getSfxList: () => req('/api/sfx'),
+  generateTalkingAvatar: (id: string, resolution: '480P' | '720P' = '480P', fps = 30) =>
+    req(`/api/projects/${id}/generate-talking-avatar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resolution, fps }),
+    }),
+  refreshPhonemes: (id: string) =>
+    req(`/api/projects/${id}/refresh-phonemes`, { method: 'POST' }),
   subtitleAction: (id: string, action: 'polish' | 'bilingual', subtitles: any[]) =>
     req(`/api/projects/${id}/subtitles/action`, {
       method: 'POST',

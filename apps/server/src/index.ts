@@ -241,9 +241,31 @@ app.get('/api/projects/:id', (req, res) => {
     storyboard.audio.mouthData = rmsJson.mouth || [];
     storyboard.audio.mouthOpenData = rmsJson.mouth_open || [];
     storyboard.audio.prosodyData = rmsJson.prosody || [];
+    storyboard.audio.visemeData = rmsJson.visemes || [];
+    storyboard.audio.blinkData = rmsJson.blink || [];
   }
-  // 自动挂载 4 档像素对齐口型图与 9 宫格表情图供 Web Player 实时预览
+  // 自动挂载 8 音素 Viseme + 眨眼图集、4 档兜底口型图、9 宫格表情图及 AI 电影活体视频供 Web Player 实时预览
   if (storyboard?.avatar) {
+    const visemeDir = path.join(VAULT_DIR, 'brand', 'visemes');
+    if (fs.existsSync(visemeDir)) {
+      const vMap: Record<string, string> = {};
+      for (const f of fs.readdirSync(visemeDir)) {
+        if (f.startsWith('viseme_') && f.endsWith('.png')) {
+          vMap[f.replace('viseme_', '').replace('.png', '')] = `/static/brand/visemes/${f}`;
+        }
+      }
+      if (Object.keys(vMap).length >= 6) storyboard.avatar.visemeFrames = vMap;
+    }
+    const talkingMp4 = path.join(dir, 'audio', 'talking_avatar.mp4');
+    const talkingAlpha = path.join(dir, 'audio', 'talking_avatar_alpha.webm');
+    if (fs.existsSync(talkingMp4)) {
+      const vt = Math.floor(fs.statSync(talkingMp4).mtimeMs);
+      storyboard.avatar.talkingVideoUrl = `/static/projects/${String(req.params.id)}/audio/talking_avatar.mp4?v=${vt}`;
+    }
+    if (fs.existsSync(talkingAlpha)) {
+      const va = Math.floor(fs.statSync(talkingAlpha).mtimeMs);
+      storyboard.avatar.talkingAlphaUrl = `/static/projects/${String(req.params.id)}/audio/talking_avatar_alpha.webm?v=${va}`;
+    }
     const mouthFiles = ['mouth_0_closed.png', 'mouth_1_slight.png', 'mouth_2_open.png', 'mouth_3_wide.png'];
     if (mouthFiles.every((f) => fs.existsSync(path.join(VAULT_DIR, 'brand', 'mouth', f)))) {
       storyboard.avatar.mouthFrames = mouthFiles.map((f) => `/static/brand/mouth/${f}`);
@@ -992,6 +1014,7 @@ app.post('/api/pipeline/one-click', upload.single('media'), async (req, res) => 
     const defaultTransition = String(req.body?.defaultTransition || 'smooth-slide');
     const cutSilence = req.body?.cutSilence !== 'false';
     const voiceEngine = String(req.body?.voiceEngine || 'auto');
+    const aiTalkingAvatar = req.body?.aiTalkingAvatar === 'true';
     const skipCover = req.body?.skipCover === 'true';
     const topic = String(req.body?.topic || '').trim();
     const existingProjectId = String(req.body?.projectId || '').trim();
@@ -1356,6 +1379,38 @@ app.post('/api/pipeline/one-click', upload.single('media'), async (req, res) => 
           }
         }
 
+        // ========== STEP 2.5 (可选): 生成电影级 AI 活体对口型视频 (Wan2.2-S2V) ==========
+        if (aiTalkingAvatar) {
+          const masterA = fs.existsSync(path.join(projDir, 'audio', 'master.mp3'))
+            ? path.join(projDir, 'audio', 'master.mp3')
+            : path.join(projDir, 'audio', 'master.wav');
+          if (fs.existsSync(masterA)) {
+            updateJobStep(job, 'voice', 'running', '正在调用通义 Wan2.2-S2V 生成电影级 AI 活体对口型视频与透明抠像...', 46);
+            try {
+              const s2v = await runPythonJson('packages/audio-pipeline/ai_lipsync_video.py', [
+                '--audio',
+                masterA,
+                '--out-dir',
+                path.join(projDir, 'audio'),
+                '--resolution',
+                '480P',
+                '--fps',
+                String(sb.fps || fps),
+              ]);
+              sb.avatar = sb.avatar || { enabled: true, bustUrl: '/static/brand/ip_bust.png', avatarUrl: '/static/brand/ip_avatar.png', name: 'iPan AI' };
+              sb.avatar.talkingVideoUrl = `/static/projects/${projId}/audio/talking_avatar.mp4?v=${Date.now()}`;
+              if (s2v.alphaWebmPath) {
+                sb.avatar.talkingAlphaUrl = `/static/projects/${projId}/audio/talking_avatar_alpha.webm?v=${Date.now()}`;
+              }
+              sb.avatar.lipSyncMode = 'ai-video';
+              writeJson(path.join(projDir, 'storyboard.json'), sb);
+              updateJobStep(job, 'voice', 'done', `AI 电影活体对口型已生成 (${s2v.durationSec}s · Wan2.2-S2V)`, 50);
+            } catch (s2vErr: any) {
+              updateJobStep(job, 'voice', 'done', `已使用本地 8 音素精准对口型（AI视频回退: ${s2vErr.message?.slice(0, 40)}）`, 48);
+            }
+          }
+        }
+
         // ========== STEP 3: Remotion 60fps 全平台成片渲染 ==========
         const renderAspect = req.body?.aspect ? String(req.body.aspect) : sb.aspect || aspect;
         const renderFps = req.body?.fps ? Number(req.body.fps) : sb.fps || fps;
@@ -1463,6 +1518,74 @@ app.post('/api/pipeline/one-click', upload.single('media'), async (req, res) => 
         job.error = err?.message || String(err);
       }
     })();
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// ======================== 电影级 AI 活体对口型 (Wan2.2-S2V) & 本地 8 音素精准重算 ========================
+app.post('/api/projects/:id/generate-talking-avatar', async (req, res) => {
+  try {
+    const projId = String(req.params.id);
+    const { resolution = '480P', fps = 30 } = req.body || {};
+    const projDir = path.join(PROJECTS_DIR, projId);
+    const sbPath = path.join(projDir, 'storyboard.json');
+    const audioDir = path.join(projDir, 'audio');
+    const masterAudio = fs.existsSync(path.join(audioDir, 'master.mp3'))
+      ? path.join(audioDir, 'master.mp3')
+      : path.join(audioDir, 'master.wav');
+    if (!fs.existsSync(masterAudio)) {
+      return res.status(400).json({ ok: false, error: '当前工程尚无配音或口播音频，请先配音或导入原声' });
+    }
+    const result = await runPythonJson('packages/audio-pipeline/ai_lipsync_video.py', [
+      '--audio',
+      masterAudio,
+      '--out-dir',
+      audioDir,
+      '--resolution',
+      resolution === '720P' ? '720P' : '480P',
+      '--fps',
+      String(fps),
+    ]);
+    const sb = readJsonSafe<any>(sbPath, {});
+    sb.avatar = sb.avatar || { enabled: true, bustUrl: '/static/brand/ip_bust.png', avatarUrl: '/static/brand/ip_avatar.png', name: 'iPan AI' };
+    const v = Date.now();
+    sb.avatar.talkingVideoUrl = `/static/projects/${projId}/audio/talking_avatar.mp4?v=${v}`;
+    if (result.alphaWebmPath) {
+      sb.avatar.talkingAlphaUrl = `/static/projects/${projId}/audio/talking_avatar_alpha.webm?v=${v}`;
+    }
+    sb.avatar.lipSyncMode = 'ai-video';
+    writeJson(sbPath, sb);
+    res.json({
+      ok: true,
+      result,
+      talkingVideoUrl: sb.avatar.talkingVideoUrl,
+      talkingAlphaUrl: sb.avatar.talkingAlphaUrl,
+    });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/projects/:id/refresh-phonemes', async (req, res) => {
+  try {
+    const projId = String(req.params.id);
+    const projDir = path.join(PROJECTS_DIR, projId);
+    const sbPath = path.join(projDir, 'storyboard.json');
+    const sb = readJsonSafe<any>(sbPath, {});
+    const audioDir = path.join(projDir, 'audio');
+    const masterAudio = fs.existsSync(path.join(audioDir, 'master.wav'))
+      ? path.join(audioDir, 'master.wav')
+      : path.join(audioDir, 'master.mp3');
+    if (!fs.existsSync(masterAudio)) {
+      return res.status(400).json({ ok: false, error: '当前工程尚无音频' });
+    }
+    const rmsJson = path.join(audioDir, 'rms_envelope.json');
+    const subJson = path.join(audioDir, 'subtitles.json');
+    const args = ['--audio', masterAudio, '--output', rmsJson, '--fps', String(sb.fps || 60)];
+    if (fs.existsSync(subJson)) args.push('--subtitles', subJson);
+    const result = await runPythonJson('packages/audio-pipeline/phoneme_lipsync.py', args);
+    res.json({ ok: true, result });
   } catch (e: any) {
     res.status(500).json({ ok: false, error: e.message });
   }
