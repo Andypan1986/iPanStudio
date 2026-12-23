@@ -32,20 +32,25 @@ const upload = multer({
   limits: { fileSize: 300 * 1024 * 1024 },
 });
 
-// ======================== 健康检查 & 硬件探测 ========================
-app.get('/api/health', async (_req, res) => {
-  try {
-    const voiceEnv = await runPythonJson('packages/audio-pipeline/voice_clone.py', ['detect']);
-    res.json({
-      ok: true,
-      service: 'iPanStudio API',
-      repoRoot: REPO_ROOT,
-      voiceEnv,
-      hasAvatar: fs.existsSync(path.join(VAULT_DIR, 'brand', 'ip_bust.png')),
-    });
-  } catch (e: any) {
-    res.json({ ok: true, service: 'iPanStudio API', warning: e.message });
-  }
+// ======================== 健康检查 & 硬件探测（毫秒级响应 + 后台缓存） ========================
+let cachedVoiceEnv: any = null;
+const refreshVoiceEnv = () => {
+  runPythonJson('packages/audio-pipeline/voice_clone.py', ['detect'])
+    .then((d) => {
+      cachedVoiceEnv = d;
+    })
+    .catch(() => {});
+};
+refreshVoiceEnv();
+
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'iPanStudio API',
+    repoRoot: REPO_ROOT,
+    voiceEnv: cachedVoiceEnv,
+    hasAvatar: fs.existsSync(path.join(VAULT_DIR, 'brand', 'ip_bust.png')),
+  });
 });
 
 // ======================== 爆款雷达 & 拆解蒸馏 ========================
@@ -604,6 +609,15 @@ app.put('/api/agents-md', (req, res) => {
   res.json({ ok: true });
 });
 
+// ======================== 托管已构建的 Web 前端（桌面一键秒启，省内存无IPv6坑） ========================
+const WEB_DIST = path.join(REPO_ROOT, 'apps', 'web', 'dist');
+if (fs.existsSync(WEB_DIST)) {
+  app.use(express.static(WEB_DIST));
+  app.get(/^\/(?!api\/|static\/).*/, (_req, res) => {
+    res.sendFile(path.join(WEB_DIST, 'index.html'));
+  });
+}
+
 app.listen(PORT, '127.0.0.1', () => {
-  console.log(`✨ iPanStudio API Server running at http://127.0.0.1:${PORT}`);
+  console.log(`✨ iPanStudio Workbench & API running at http://127.0.0.1:${PORT}`);
 });
