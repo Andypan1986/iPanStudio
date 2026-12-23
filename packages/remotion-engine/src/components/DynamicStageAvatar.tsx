@@ -26,38 +26,29 @@ interface ResolvedStagePose {
   visible: boolean;
 }
 
-/** 导演级自动运镜配方：根据不同场景积木智能编排人物站位、尺寸与形状，绝不死板钉死左下角！ */
+/** 沉稳电影级导演运镜配方：绝不乱飘！只在开场迎宾、中段重点特写与结尾告别时优雅变大缩小或切换形态 */
 function resolveAutoDirector(
   block: MotionBlockId,
   sceneIdx: number,
   isPortrait: boolean
 ): { pos: Exclude<AvatarPosition, 'auto'>; shape: Exclude<AvatarShape, 'auto'>; scale: number } {
   if (sceneIdx === 0 || block === 'IP01_HeroTitle') {
-    return { pos: isPortrait ? 'bottom-right' : 'center-right', shape: 'cutout', scale: isPortrait ? 1.25 : 1.38 };
+    return { pos: isPortrait ? 'bottom-right' : 'center-right', shape: 'cutout', scale: isPortrait ? 1.24 : 1.32 };
   }
   if (block === 'IP16_OutroCTA') {
-    return { pos: isPortrait ? 'center-stage' : 'center-right', shape: 'cutout', scale: isPortrait ? 1.32 : 1.48 };
-  }
-  if (block === 'IP12_QuoteImpact' || block === 'IP17_KineticType') {
-    return { pos: isPortrait ? 'bottom-right' : 'bottom-right', shape: 'hexagon', scale: 1.18 };
+    return { pos: isPortrait ? 'center-stage' : 'center-right', shape: 'cutout', scale: isPortrait ? 1.32 : 1.38 };
   }
   if (block === 'IP18_BrowserShowcase' || block === 'IP10_ScreenFocus' || block === 'IP22_FullBleedBroll') {
-    return { pos: isPortrait ? 'top-right' : 'bottom-right', shape: 'squircle', scale: 0.96 };
+    return { pos: 'bottom-right', shape: 'squircle', scale: 0.94 };
   }
-  if (block === 'IP05_AudioSpectrum' || block === 'IP06_KpiMetrics' || block === 'IP13_ChartBars') {
-    return { pos: isPortrait ? 'bottom-left' : 'center-left', shape: 'portrait-card', scale: 1.12 };
+  if (block === 'IP12_QuoteImpact' || block === 'IP17_KineticType') {
+    return { pos: 'bottom-right', shape: 'portrait-card', scale: 1.12 };
   }
-  if (block === 'IP03_FlowPipeline' || block === 'IP20_TimelineMilestone' || block === 'IP14_ChecklistQA') {
-    return { pos: 'bottom-right', shape: 'portrait-card', scale: 1.08 };
+  if (block === 'IP05_AudioSpectrum' || block === 'IP06_KpiMetrics') {
+    return { pos: 'bottom-right', shape: 'hexagon', scale: 1.04 };
   }
-  // 交替变化位置与形状，保持全片高度灵动感
-  const cycle: Array<{ pos: Exclude<AvatarPosition, 'auto'>; shape: Exclude<AvatarShape, 'auto'>; scale: number }> = [
-    { pos: 'bottom-right', shape: 'squircle', scale: 1.08 },
-    { pos: 'bottom-left', shape: 'circle', scale: 1.02 },
-    { pos: 'top-right', shape: 'hexagon', scale: 1.0 },
-    { pos: 'bottom-right', shape: 'cutout', scale: 1.22 },
-  ];
-  return cycle[sceneIdx % cycle.length];
+  // 默认安稳停留在右下角（柔和切换画框形状，避免全屏乱飞！）
+  return { pos: 'bottom-right', shape: sceneIdx % 2 === 0 ? 'squircle' : 'portrait-card', scale: 1.02 };
 }
 
 function getPoseForScene(
@@ -174,12 +165,12 @@ export const DynamicStageAvatar: React.FC<{ storyboard: StoryboardData }> = ({ s
   const targetPose = getPoseForScene(curScene, curIdx, storyboard, isPortrait);
   const prevPose = getPoseForScene(prevScene, Math.max(0, curIdx - 1), storyboard, isPortrait);
 
-  // 跨镜 0.55 秒电影弹簧飞移缩放插值！
+  // 跨镜 1.15 秒沉稳高阻尼慢镜缓动（彻底拒绝猛飘！无过冲、丝绸般稳健推拉缩放）
   const localFrame = Math.max(0, frame - sceneStartFrame);
   const moveSpring = spring({
     frame: localFrame,
     fps,
-    config: { damping: 18, stiffness: 120, mass: 0.9 },
+    config: { damping: 32, stiffness: 36, mass: 1.45 },
   });
 
   const xPct = interpolate(moveSpring, [0, 1], [prevPose.xPct, targetPose.xPct]);
@@ -201,13 +192,12 @@ export const DynamicStageAvatar: React.FC<{ storyboard: StoryboardData }> = ({ s
   const blinkVal = blinkArr[Math.min(blinkArr.length - 1, frame)] ?? 0;
   const isSpeaking = openVal > 0.04;
 
-  // 自然生命感微韵律：胸腔呼吸 + 语势微弹 + 轻微灵动侧倾（AI视频自带真实动作时幅度减半避免叠加过头）
+  // 极沉稳呼吸微律：AI活体视频自带真实头部与手势动作，不额外叠加摇晃；离线音素态仅保留极轻缓微呼吸
   const useAiVideo = Boolean(
     storyboard.avatar.talkingVideoUrl && storyboard.avatar.lipSyncMode !== 'phoneme-viseme'
   );
-  const motionAmp = useAiVideo ? 0.35 : 1.0;
-  const floatY = (Math.sin(tSec * 1.85) * 3.2 - prosodyVal * 4.5) * motionAmp;
-  const tiltDeg = (Math.sin(tSec * 1.05) * 1.15 + Math.cos(tSec * 2.1) * prosodyVal * 1.55) * motionAmp;
+  const floatY = useAiVideo ? 0 : Math.sin(tSec * 0.95) * 1.4 - prosodyVal * 1.8;
+  const tiltDeg = useAiVideo ? 0 : Math.sin(tSec * 0.55) * 0.65 + Math.cos(tSec * 1.1) * prosodyVal * 0.65;
 
   const shape = targetPose.shape;
   const isCutout = shape === 'cutout';
