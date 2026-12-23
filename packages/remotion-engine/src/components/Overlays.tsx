@@ -193,9 +193,11 @@ export const BrandChrome: React.FC<{
 };
 
 /**
- * 像素级严丝合缝口型联动 + 九宫格情绪表情 3D IP 主播组件：
- * - 说话帧 (mouthLevel 1/2/3)：瞬时切换至 4 档像素对齐口型帧 (mouth_1/2/3)，头肩 0 抖动、嘴巴与真实音频逐帧咬合！
- * - 静音停顿帧 (mouthLevel == 0)：立即切回 mouth_0_closed（或当前场景对应情绪的闭嘴表情），绝不乱张嘴！
+ * 电影级自然舒缓对口型 3D 主播组件 (Fluid Crossfade Lip-Sync + Natural Life Motion)：
+ * - 彻底摒弃生硬离散跳切！使用连续浮点口型曲线 mouthOpen (0.000~1.000) 在 4 档像素对齐口型帧之间
+ *   做丝绸般连续交叉溶解过渡（如 0.45 = 65% 微张 + 35% 说话中张）
+ * - 叠加自然生命感微韵律：轻缓胸腔呼吸、随语势起伏的温柔点头与 ±1.4° 自然微侧倾，
+ *   停顿气口优雅回正闭嘴微笑，流畅自然毫无恐怖谷机械感！
  */
 export const AvatarPresenter: React.FC<{
   avatarUrl?: string;
@@ -203,10 +205,23 @@ export const AvatarPresenter: React.FC<{
   expressions?: Record<string, string>;
   rms?: number[];
   mouth?: number[];
+  mouthOpen?: number[];
+  prosody?: number[];
   emotion?: AvatarEmotion;
   theme: StudioTheme;
   name?: string;
-}> = ({ avatarUrl, mouthFrames, expressions, rms, mouth, emotion = 'explain', theme, name = 'iPan AI' }) => {
+}> = ({
+  avatarUrl,
+  mouthFrames,
+  expressions,
+  rms,
+  mouth,
+  mouthOpen,
+  prosody,
+  emotion = 'explain',
+  theme,
+  name = 'iPan AI',
+}) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const isPortrait = height > width;
@@ -214,35 +229,55 @@ export const AvatarPresenter: React.FC<{
   const hasMouthSprites = Boolean(mouthFrames && mouthFrames.length === 4);
   if (!avatarUrl && !hasMouthSprites) return null;
 
-  const energy =
-    rms && rms.length > 0
-      ? rms[Math.min(rms.length - 1, frame)] ?? 0
-      : 0;
+  // 读取连续平滑的 60fps 口型开合度 (0.0 ~ 1.0)
+  let openVal = 0;
+  if (mouthOpen && mouthOpen.length > 0) {
+    openVal = mouthOpen[Math.min(mouthOpen.length - 1, frame)] ?? 0;
+  } else if (rms && rms.length > 0) {
+    // 兼容旧包络：在相邻 5 帧做实时均值平滑
+    let sum = 0;
+    let cnt = 0;
+    for (let d = -2; d <= 2; d++) {
+      const idx = Math.max(0, Math.min(rms.length - 1, frame + d));
+      sum += rms[idx] ?? 0;
+      cnt++;
+    }
+    const avg = sum / Math.max(1, cnt);
+    openVal = avg < 0.05 ? 0 : Math.min(1, Math.pow((avg - 0.05) / 0.95, 0.8));
+  } else if (mouth && mouth.length > 0) {
+    openVal = (mouth[Math.min(mouth.length - 1, frame)] ?? 0) / 3;
+  }
 
-  // 严格从 60fps 声学门控口型数组读取当前帧口型 (0=闭嘴, 1=微张, 2=中张, 3=大张)
-  const mouthLevel =
-    mouth && mouth.length > 0
-      ? Math.max(0, Math.min(3, mouth[Math.min(mouth.length - 1, frame)] ?? 0))
-      : energy < 0.07
-        ? 0
-        : energy < 0.27
-          ? 1
-          : energy < 0.62
-            ? 2
-            : 3;
+  // 读取超低频语势韵律曲线，驱动自然舒缓的呼吸、微倾与点头
+  const prosodyVal =
+    prosody && prosody.length > 0
+      ? prosody[Math.min(prosody.length - 1, frame)] ?? openVal * 0.6
+      : openVal * 0.6;
 
-  const isSpeaking = mouthLevel > 0;
-  // 使用口型精灵图时保持头肩极度稳重（仅做极柔和 1.5px 呼吸感，避免像素对齐漂移）
-  const breatheY = Math.sin(frame / 22) * 1.8 - (isSpeaking ? energy * 2.5 : 0);
-  const scalePulse = 1 + (isSpeaking ? energy * 0.015 : 0);
-  const ringScale = 1 + energy * 0.16;
+  const isSpeaking = openVal > 0.04;
+  const tSec = frame / fps;
 
-  // 选择渲染源：有 4 档像素对齐口型帧时直接逐帧精准驱动口型；若静音且配置了特殊表情（如思考/微笑/赞许），平滑展示对应情绪
-  const activeSpriteUrl = hasMouthSprites
-    ? mouthFrames![mouthLevel]
-    : expressions?.[emotion] || avatarUrl!;
+  // 舒缓自然生命韵律：极柔缓胸腔呼吸 (0.28Hz) + 谈吐自然微侧倾 (±1.35°) + 语势柔和轻点
+  const idleBreathY = Math.sin(tSec * 1.75) * 2.2;
+  const speakNodY = -prosodyVal * 3.2 + Math.sin(tSec * 4.2) * prosodyVal * 1.1;
+  const gentleTiltDeg =
+    Math.sin(tSec * 0.95) * 0.85 + Math.cos(tSec * 1.9) * prosodyVal * 1.15;
+  const breatheScale = 1.06 + Math.sin(tSec * 1.75) * 0.006 + prosodyVal * 0.012;
+  const ringScale = 1 + prosodyVal * 0.12 + openVal * 0.05;
 
-  const enter = spring({ frame, fps, config: { damping: 18, stiffness: 140 } });
+  // 将连续值 openVal (0..1) 映射为 4 张口型帧 [closed, slight, open, wide] 的平滑混合权重
+  // 底层永远保持 closed=1 托底避免半透明穿帮，上层相邻态按平滑 Hermite (smoothstep) 柔和交叉溶解
+  const scaled = Math.max(0, Math.min(3, openVal * 3));
+  const smoothstep = (x: number) => {
+    const c = Math.max(0, Math.min(1, x));
+    return c * c * (3 - 2 * c);
+  };
+  const w1 = smoothstep(scaled); // 0 -> 1 渐入 slight
+  const w2 = smoothstep(scaled - 1); // 1 -> 2 渐入 open
+  const w3 = smoothstep(scaled - 2); // 2 -> 3 渐入 wide
+  const layerOpacities = [1, w1, w2, w3];
+
+  const enter = spring({ frame, fps, config: { damping: 22, stiffness: 110, mass: 1.0 } });
   const size = isPortrait ? 204 : 182;
 
   const emotionBadge: Record<AvatarEmotion, string> = {
@@ -255,6 +290,8 @@ export const AvatarPresenter: React.FC<{
     approve: 'TOP',
   };
 
+  const sharedTransform = `translateY(${(idleBreathY + speakNodY).toFixed(2)}px) rotate(${gentleTiltDeg.toFixed(2)}deg) scale(${breatheScale.toFixed(4)})`;
+
   return (
     <div
       style={{
@@ -265,25 +302,25 @@ export const AvatarPresenter: React.FC<{
         display: 'flex',
         alignItems: 'center',
         gap: 16,
-        transform: `translateY(${interpolate(enter, [0, 1], [32, 0])}px)`,
+        transform: `translateY(${interpolate(enter, [0, 1], [28, 0])}px)`,
         opacity: enter,
       }}
     >
       <div style={{ position: 'relative', width: size, height: size }}>
-        {/* 实时声波能量环 */}
+        {/* 柔光声波呼吸环 */}
         <div
           style={{
             position: 'absolute',
             inset: -8,
             borderRadius: '50%',
-            border: `3px solid ${theme.accent}`,
-            opacity: isSpeaking ? 0.4 + energy * 0.55 : 0.18,
+            border: `2.5px solid ${theme.accent}`,
+            opacity: isSpeaking ? 0.32 + prosodyVal * 0.48 : 0.16,
             transform: `scale(${ringScale})`,
-            boxShadow: isSpeaking ? `0 0 28px ${theme.accent}` : 'none',
+            boxShadow: isSpeaking ? `0 0 ${Math.round(14 + prosodyVal * 20)}px ${theme.accent}` : 'none',
           }}
         />
 
-        {/* 圆形玻璃底座 + 4 档像素对齐口型零闪烁叠层 */}
+        {/* 圆形玻璃主播窗 + 4 层连续交叉溶解口型 */}
         <div
           style={{
             width: '100%',
@@ -293,13 +330,12 @@ export const AvatarPresenter: React.FC<{
             background: theme.isDark
               ? 'radial-gradient(circle at 50% 30%, #1E293B, #090D16)'
               : 'radial-gradient(circle at 50% 30%, #FFFFFF, #DBEAFE)',
-            border: `4px solid ${isSpeaking ? theme.accent : theme.borderStrong}`,
-            boxShadow: '0 18px 40px rgba(0,0,0,0.42)',
+            border: `3.5px solid ${isSpeaking ? theme.accent : theme.borderStrong}`,
+            boxShadow: '0 18px 42px rgba(0,0,0,0.38)',
             position: 'relative',
           }}
         >
           {hasMouthSprites ? (
-            /* 预挂载全部 4 张口型贴图并按帧用 opacity 0/1 瞬时切换，彻底杜绝加载闪烁与像素抖动！ */
             mouthFrames!.map((url, idx) => (
               <Img
                 key={idx}
@@ -311,26 +347,28 @@ export const AvatarPresenter: React.FC<{
                   height: '100%',
                   objectFit: 'cover',
                   objectPosition: 'center top',
-                  opacity: idx === mouthLevel ? 1 : 0,
-                  transform: `translateY(${breatheY}px) scale(${scalePulse * 1.06})`,
+                  opacity: layerOpacities[idx],
+                  transform: sharedTransform,
+                  transformOrigin: '50% 78%',
                 }}
               />
             ))
           ) : (
             <Img
-              src={activeSpriteUrl}
+              src={expressions?.[emotion] || avatarUrl!}
               style={{
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
                 objectPosition: 'center top',
-                transform: `translateY(${breatheY}px) scale(${scalePulse * 1.06})`,
+                transform: sharedTransform,
+                transformOrigin: '50% 78%',
               }}
             />
           )}
         </div>
 
-        {/* 底部实时音浪 + LIP SYNC 状态胶囊 */}
+        {/* 底部柔和音浪胶囊 */}
         <div
           style={{
             position: 'absolute',
@@ -348,11 +386,12 @@ export const AvatarPresenter: React.FC<{
             fontFamily: FONT_STACK_MONO,
             fontSize: 15,
             fontWeight: 800,
-            boxShadow: '0 6px 16px rgba(0,0,0,0.35)',
+            boxShadow: '0 6px 16px rgba(0,0,0,0.32)',
           }}
         >
-          {[0.6, 1.0, 0.75, 0.9].map((mul, i) => {
-            const bh = isSpeaking ? Math.max(4, Math.round((4 + energy * 14) * mul)) : 4;
+          {[0.55, 1.0, 0.72, 0.88].map((mul, i) => {
+            const wave = 0.65 + 0.35 * Math.sin(tSec * 8 + i * 1.4);
+            const bh = isSpeaking ? Math.max(4, Math.round((4 + openVal * 13) * mul * wave)) : 4;
             return (
               <span
                 key={i}
@@ -373,11 +412,6 @@ export const AvatarPresenter: React.FC<{
   );
 };
 
-/**
- * 毫秒级词同步动态高亮字幕：
- * - 若包含精确逐词时间戳 words[]：随当前时间 now 精确高亮正在发声的每一个词（卡拉OK级 0 偏差同步！）
- * - 自动叠加关键词撞色强调 + 全平台安全区防遮挡定位
- */
 export const DynamicCaptions: React.FC<{
   subtitles: SubtitleItem[];
   theme: StudioTheme;
@@ -388,7 +422,6 @@ export const DynamicCaptions: React.FC<{
   const isPortrait = height > width;
   const now = frame / fps;
 
-  // 允许前后 25ms 缓冲避免帧边界闪烁
   const current = subtitles.find((s) => now >= s.start - 0.02 && now <= s.end + 0.04);
   if (!current) return null;
 
@@ -396,7 +429,7 @@ export const DynamicCaptions: React.FC<{
   const pop = spring({
     frame: localFrame,
     fps,
-    config: { damping: 20, stiffness: 260, mass: 0.5 },
+    config: { damping: 22, stiffness: 220, mass: 0.6 },
   });
 
   const isKeyword = (token: string) =>
@@ -419,7 +452,7 @@ export const DynamicCaptions: React.FC<{
                 background: isActive ? 'rgba(250,204,21,0.18)' : 'transparent',
                 padding: isActive ? '0 4px' : '0',
                 borderRadius: 6,
-                transform: isActive ? 'scale(1.06)' : 'scale(1)',
+                transform: isActive ? 'scale(1.05)' : 'scale(1)',
                 fontWeight: isActive || kw ? 900 : 800,
               }}
             >
@@ -470,7 +503,7 @@ export const DynamicCaptions: React.FC<{
     >
       <div
         style={{
-          transform: `translateY(${interpolate(pop, [0, 1], [12, 0])}px) scale(${interpolate(pop, [0, 1], [0.96, 1])})`,
+          transform: `translateY(${interpolate(pop, [0, 1], [10, 0])}px) scale(${interpolate(pop, [0, 1], [0.97, 1])})`,
           opacity: pop,
           padding: styleMode === 'bold-stroke' ? '8px 18px' : isPortrait ? '18px 34px' : '16px 36px',
           borderRadius: 22,

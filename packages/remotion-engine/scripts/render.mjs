@@ -66,6 +66,10 @@ function startAssetServer() {
           target = path.join(REPO_ROOT, 'projects', urlPath.slice('/projects/'.length));
         } else if (urlPath.startsWith('/vault/')) {
           target = path.join(REPO_ROOT, 'vault', urlPath.slice('/vault/'.length));
+        } else if (urlPath.startsWith('/local-media/')) {
+          target = path.join(process.env.IPAN_LOCAL_MEDIA_DIR || 'E:\\素材', urlPath.slice('/local-media/'.length));
+        } else if (urlPath.startsWith('/local-bgm/')) {
+          target = path.join(process.env.IPAN_BGM_DIR || 'F:\\iMusic', urlPath.slice('/local-bgm/'.length));
         } else if (urlPath.startsWith('/file/')) {
           target = urlPath.slice('/file/'.length);
         }
@@ -114,7 +118,13 @@ function rewriteAssetUrl(url, baseUrl) {
   if (url.startsWith('/static/')) {
     return `${baseUrl}${url.replace('/static', '')}`;
   }
-  if (url.startsWith('/brand/') || url.startsWith('/projects/') || url.startsWith('/vault/')) {
+  if (
+    url.startsWith('/brand/') ||
+    url.startsWith('/projects/') ||
+    url.startsWith('/vault/') ||
+    url.startsWith('/local-media/') ||
+    url.startsWith('/local-bgm/')
+  ) {
     return `${baseUrl}${url}`;
   }
   if (fs.existsSync(url)) {
@@ -169,11 +179,13 @@ async function main() {
       if (args.aspect) sb.aspect = args.aspect;
       if (args.fps) sb.fps = parseInt(args.fps, 10);
 
-      // 加载真实 60fps RMS 与 4 档嘴型数组用于严丝合缝口型联动
+      // 加载真实 60fps RMS、连续平滑口型开合度 mouth_open 与语势曲线 prosody
       if (sb.audio?.rmsPath && fs.existsSync(sb.audio.rmsPath)) {
         const rmsJson = JSON.parse(fs.readFileSync(sb.audio.rmsPath, 'utf-8'));
         sb.audio.rmsData = rmsJson.rms || [];
         sb.audio.mouthData = rmsJson.mouth || [];
+        sb.audio.mouthOpenData = rmsJson.mouth_open || [];
+        sb.audio.prosodyData = rmsJson.prosody || [];
       }
       if (sb.audio?.masterPath && fs.existsSync(sb.audio.masterPath)) {
         sb.audio.masterUrl = rewriteAssetUrl(sb.audio.masterPath, baseUrl);

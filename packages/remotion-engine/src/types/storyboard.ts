@@ -69,6 +69,7 @@ export interface SceneItem {
   };
   codeLines?: string[];
   mediaUrl?: string;
+  mediaType?: 'image' | 'video';
   focusPoint?: { x: number; y: number; zoom: number; label?: string };
   showAvatar?: boolean;
 }
@@ -127,9 +128,13 @@ export interface StoryboardData {
   audio?: {
     masterUrl?: string;
     masterPath?: string;
+    bgmPath?: string;
+    bgmName?: string;
     rmsUrl?: string;
     rmsData?: number[];
     mouthData?: number[];
+    mouthOpenData?: number[];
+    prosodyData?: number[];
     lufs?: number;
     engine?: string;
   };

@@ -22,10 +22,18 @@ const PORT = Number(process.env.IPAN_PORT || 3818);
 app.use(cors());
 app.use(express.json({ limit: '25mb' }));
 
-// 静态资源暴露给前端 Remotion Player 与封面预览
+// 静态资源暴露给前端 Remotion Player、素材选择器与封面预览
 app.use('/static/brand', express.static(path.join(VAULT_DIR, 'brand')));
 app.use('/static/vault', express.static(VAULT_DIR));
 app.use('/static/projects', express.static(PROJECTS_DIR));
+const LOCAL_BGM_DIR = process.env.IPAN_BGM_DIR || 'F:\\iMusic';
+if (fs.existsSync(LOCAL_BGM_DIR)) {
+  app.use('/static/local-bgm', express.static(LOCAL_BGM_DIR));
+}
+const LOCAL_MEDIA_DIR = process.env.IPAN_LOCAL_MEDIA_DIR || 'E:\\素材';
+if (fs.existsSync(LOCAL_MEDIA_DIR)) {
+  app.use('/static/local-media', express.static(LOCAL_MEDIA_DIR));
+}
 
 const upload = multer({
   dest: path.join(REPO_ROOT, '.cache', 'uploads'),
@@ -215,6 +223,8 @@ app.get('/api/projects/:id', (req, res) => {
     const rmsJson = readJsonSafe<any>(storyboard.audio.rmsPath, {});
     storyboard.audio.rmsData = rmsJson.rms || [];
     storyboard.audio.mouthData = rmsJson.mouth || [];
+    storyboard.audio.mouthOpenData = rmsJson.mouth_open || [];
+    storyboard.audio.prosodyData = rmsJson.prosody || [];
   }
   // 自动挂载 4 档像素对齐口型图与 9 宫格表情图供 Web Player 实时预览
   if (storyboard?.avatar) {
@@ -342,6 +352,311 @@ app.put('/api/projects/:id/storyboard', (req, res) => {
   const sbPath = path.join(PROJECTS_DIR, String(req.params.id), 'storyboard.json');
   writeJson(sbPath, req.body);
   res.json({ ok: true });
+});
+
+/** 首页直接拖入一段口播视频/音频 → 一键创建工程 + 去气口 + 字幕 + 平滑口型包络 + 配套动效分镜 */
+app.post('/api/projects/create-from-narration', upload.single('media'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ ok: false, error: '请拖入或选择一段口播音频/视频' });
+    const aspect = req.body?.aspect || '9:16';
+    const theme = req.body?.theme || 'obsidian-cyber';
+    const fps = Number(req.body?.fps || 60);
+    const cutSilence = req.body?.cutSilence !== 'false';
+    const customTitle = (req.body?.title || '').trim();
+
+    const projectId = `proj_${Date.now().toString(36)}_${uuidv4().slice(0, 4)}`;
+    const projDir = path.join(PROJECTS_DIR, projectId);
+    const audioDir = path.join(projDir, 'audio');
+    const mediaDir = path.join(projDir, 'media');
+    ensureDir(audioDir);
+    ensureDir(mediaDir);
+
+    const origName = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
+    const ext = path.extname(origName).toLowerCase() || '.mp3';
+    const isVideo = /\.(mp4|mov|mkv|webm|avi)$/i.test(ext);
+    const rawSaved = path.join(audioDir, `raw_input${ext}`);
+    fs.copyFileSync(req.file.path, rawSaved);
+
+    // 若是口播视频，也复制一份进工程 media 槽位供直接画中画/切镜使用
+    let sourceVideoUrl: string | undefined;
+    if (isVideo) {
+      const vidCopy = path.join(mediaDir, `source_narration${ext}`);
+      fs.copyFileSync(rawSaved, vidCopy);
+      sourceVideoUrl = `/static/projects/${projectId}/media/source_narration${ext}`;
+    }
+
+    let workAudio = rawSaved;
+    let cutReport: any = null;
+    if (cutSilence) {
+      const cutOut = path.join(audioDir, `cut_input${isVideo ? '.mp3' : ext}`);
+      cutReport = await runPythonJson('packages/audio-pipeline/smart_cut.py', [
+        'cut-silence',
+        '--input',
+        rawSaved,
+        '--output',
+        cutOut,
+      ]);
+      workAudio = cutOut;
+    }
+
+    const masterWav = path.join(audioDir, 'master.wav');
+    const masterMp3 = path.join(audioDir, 'master.mp3');
+    const normRes = await runPythonJson('packages/audio-pipeline/audio_post.py', [
+      'normalize',
+      '--input',
+      workAudio,
+      '--output',
+      masterWav,
+    ]);
+    await runCommand('ffmpeg', ['-y', '-hide_banner', '-v', 'error', '-i', masterWav, '-c:a', 'libmp3lame', '-b:a', '192k', masterMp3]);
+
+    const subJson = path.join(audioDir, 'subtitles.json');
+    const subSrt = path.join(audioDir, 'subtitles.srt');
+    const asrRes = await runPythonJson('packages/audio-pipeline/subtitle_engine.py', [
+      '--input',
+      masterWav,
+      '--out-json',
+      subJson,
+      '--out-srt',
+      subSrt,
+      '--model',
+      'tiny',
+    ]);
+
+    const rmsJson = path.join(audioDir, 'rms_envelope.json');
+    await runPythonJson('packages/audio-pipeline/audio_post.py', [
+      'rms',
+      '--input',
+      masterWav,
+      '--output',
+      rmsJson,
+      '--fps',
+      String(fps),
+      '--subtitles',
+      subJson,
+    ]);
+
+    const transcript = asrRes.full_text || '';
+    const title = customTitle || path.basename(origName, ext) || '口播自动剪辑大片';
+    const distilledRec = await runPythonJson('packages/viral-radar/distiller.py', [
+      '--title',
+      title,
+      '--transcript',
+      transcript,
+      '--platform',
+      aspect === '16:9' ? 'bilibili' : 'douyin',
+      '--no-save',
+    ]);
+
+    const d = distilledRec.distilled || {};
+    const captions = readJsonSafe<any[]>(subJson, []);
+    const rawScenes = d.remake_scenes || [];
+    const sceneCount = Math.max(1, rawScenes.length);
+    const totalDur = Number(normRes.duration_sec || 15);
+    const each = totalDur / sceneCount;
+
+    const scenes = rawScenes.map((s: any, idx: number) => ({
+      id: `s${idx + 1}`,
+      block: isVideo && idx === 0 ? 'IP15_SplitShowcase' : s.block || 'IP01_HeroTitle',
+      kicker: s.kicker || `0${idx + 1} / 核心章节`,
+      title: s.title || title,
+      subtitle: s.subtitle || '',
+      narration: s.narration || '',
+      startSec: Number((idx * each).toFixed(3)),
+      durationSec: Number((idx === sceneCount - 1 ? totalDur - idx * each : each).toFixed(3)),
+      themeOverride: idx % 2 === 1 && theme === 'obsidian-cyber' ? 'mist-editorial' : undefined,
+      emotion: s.emotion || 'explain',
+      bullets: s.bullets || [],
+      mediaUrl: isVideo && idx === 0 ? sourceVideoUrl : undefined,
+      mediaType: isVideo && idx === 0 ? 'video' : undefined,
+    }));
+
+    const rmsObj = readJsonSafe<any>(rmsJson, {});
+    const storyboard = {
+      projectId,
+      title,
+      brandName: 'iPanStudio',
+      episodeTag: 'EP.01',
+      theme,
+      aspect,
+      fps,
+      totalDurationSec: totalDur,
+      captionStyle: 'pill',
+      avatar: {
+        enabled: true,
+        bustUrl: '/static/brand/ip_bust.png',
+        avatarUrl: '/static/brand/ip_avatar.png',
+        fullUrl: '/static/brand/ip_full.png',
+        mouthFrames: [
+          '/static/brand/mouth/mouth_0_closed.png',
+          '/static/brand/mouth/mouth_1_slight.png',
+          '/static/brand/mouth/mouth_2_open.png',
+          '/static/brand/mouth/mouth_3_wide.png',
+        ],
+        name: 'iPan AI',
+      },
+      audio: {
+        masterPath: masterWav,
+        masterMp3Path: masterMp3,
+        masterUrl: `/static/projects/${projectId}/audio/master.mp3`,
+        rmsPath: rmsJson,
+        rmsData: rmsObj.rms || [],
+        mouthData: rmsObj.mouth || [],
+        mouthOpenData: rmsObj.mouth_open || [],
+        prosodyData: rmsObj.prosody || [],
+        lufs: normRes.after_lufs,
+        engine: 'uploaded-narration',
+      },
+      scenes,
+      subtitles: captions,
+      cover: {
+        template: d.cover_recipe?.template || 'C01_ImpactBold',
+        theme,
+        aspect: aspect === '9:16' ? '3:4' : '16:9',
+        episodeTag: 'EP.01',
+        badge: d.cover_recipe?.badge || '口播一键成片 · 60FPS',
+        headlineTop: d.cover_recipe?.headline_top || title.slice(0, 8),
+        headlineFocus: d.cover_recipe?.headline_focus || '自动字幕+动效',
+        headlineBottom: d.cover_recipe?.headline_bottom || '原声口播 · 智能剪辑',
+        subTags: ['60FPS', '自动字幕', '流畅对口型'],
+        showAvatar: true,
+        avatarUrl: '/static/brand/ip_bust.png',
+        avatarScale: 1.0,
+        brandName: 'iPanStudio',
+      },
+    };
+
+    writeJson(path.join(projDir, 'storyboard.json'), storyboard);
+    res.json({ ok: true, projectId, storyboard, cutReport, asrRes });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 拖入或选择单个镜头的图片 / 视频 / 录屏素材（支持同时自动归档到全局素材库与录屏聚焦分析） */
+app.post('/api/projects/:id/upload-media', upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ ok: false, error: '请选择或拖入素材文件' });
+    const projId = String(req.params.id);
+    const mediaDir = path.join(PROJECTS_DIR, projId, 'media');
+    ensureDir(mediaDir);
+
+    const origName = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
+    const ext = path.extname(origName).toLowerCase() || '.png';
+    const isVideo = /\.(mp4|mov|webm|mkv)$/i.test(ext);
+    const safeName = `${Date.now().toString(36)}_${path.basename(origName, ext).replace(/[^a-zA-Z0-9\u4e00-\u9fa5_-]/g, '_').slice(0, 28)}${ext}`;
+    const destPath = path.join(mediaDir, safeName);
+    fs.copyFileSync(req.file.path, destPath);
+
+    // 同步归档进全局素材库 Vault 方便以后零成本二次复用
+    const vaultSub = isVideo ? 'videos' : 'images';
+    const vaultDest = path.join(VAULT_DIR, 'assets', vaultSub, safeName);
+    ensureDir(path.dirname(vaultDest));
+    fs.copyFileSync(destPath, vaultDest);
+
+    let focusPoint = undefined;
+    if (isVideo && req.body?.analyzeScreen === 'true') {
+      try {
+        const analysis = await runPythonJson('packages/audio-pipeline/smart_cut.py', [
+          'analyze-screen',
+          '--video',
+          destPath,
+          '--out-dir',
+          path.join(mediaDir, `screen_${Date.now().toString(36)}`),
+        ]);
+        if (analysis?.highlights?.length) {
+          const top = analysis.highlights[0];
+          focusPoint = { x: top.focusX, y: top.focusY, zoom: top.zoom, label: 'AI 自动识别高亮操作区' };
+        }
+      } catch {}
+    }
+
+    res.json({
+      ok: true,
+      name: origName,
+      mediaType: isVideo ? 'video' : 'image',
+      url: `/static/projects/${projId}/media/${safeName}`,
+      vaultUrl: `/static/vault/assets/${vaultSub}/${safeName}`,
+      focusPoint,
+    });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 将所选 BGM 以人声侧链闪避 (-19dB Sidechain Ducking) 混入工程主音轨 */
+app.post('/api/projects/:id/mix-bgm', async (req, res) => {
+  try {
+    const projId = String(req.params.id);
+    const { bgmPath, bgmName = 'BGM', gainDb = -19 } = req.body || {};
+    if (!bgmPath || !fs.existsSync(bgmPath)) return res.status(400).json({ ok: false, error: '所选 BGM 文件不存在' });
+
+    const projDir = path.join(PROJECTS_DIR, projId);
+    const audioDir = path.join(projDir, 'audio');
+    const sbPath = path.join(projDir, 'storyboard.json');
+    const dryWav = path.join(audioDir, 'voice_dry.wav');
+    const masterWav = path.join(audioDir, 'master.wav');
+    const masterMp3 = path.join(audioDir, 'master.mp3');
+
+    const srcVoice = fs.existsSync(dryWav) ? dryWav : fs.existsSync(masterWav) ? masterWav : masterMp3;
+    if (!fs.existsSync(srcVoice)) return res.status(400).json({ ok: false, error: '请先为工程配音或拖入口播音频' });
+    if (!fs.existsSync(dryWav)) fs.copyFileSync(srcVoice, dryWav);
+
+    const mixedWav = path.join(audioDir, 'master_bgm.wav');
+    await runPythonJson('packages/audio-pipeline/audio_post.py', [
+      'mix-bgm',
+      '--voice',
+      dryWav,
+      '--bgm',
+      bgmPath,
+      '--output',
+      mixedWav,
+      '--gain-db',
+      String(gainDb),
+    ]);
+    fs.copyFileSync(mixedWav, masterWav);
+    await runCommand('ffmpeg', ['-y', '-hide_banner', '-v', 'error', '-i', masterWav, '-c:a', 'libmp3lame', '-b:a', '192k', masterMp3]);
+
+    const sb = readJsonSafe<any>(sbPath, {});
+    sb.audio = { ...(sb.audio || {}), bgmPath, bgmName, masterPath: masterWav, masterUrl: `/static/projects/${projId}/audio/master.mp3?t=${Date.now()}` };
+    writeJson(sbPath, sb);
+    res.json({ ok: true, masterUrl: sb.audio.masterUrl, bgmName });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 浏览全部可复用素材库（Vault 图片/视频 + 本地 E:\素材 + 3D IP 表情 + 本地 BGM 曲库） */
+app.get('/api/vault/media', (_req, res) => {
+  const items: Array<{ id: string; name: string; type: 'image' | 'video' | 'audio'; source: string; url: string; filePath: string }> = [];
+
+  const scanDir = (dir: string, urlPrefix: string, source: string, exts: RegExp, forceType?: 'image' | 'video' | 'audio') => {
+    if (!fs.existsSync(dir)) return;
+    try {
+      for (const f of fs.readdirSync(dir)) {
+        if (!exts.test(f)) continue;
+        const fp = path.join(dir, f);
+        if (fs.statSync(fp).isDirectory()) continue;
+        const type = forceType || (/\.(mp4|mov|webm|mkv)$/i.test(f) ? 'video' : /\.(mp3|wav|m4a|flac)$/i.test(f) ? 'audio' : 'image');
+        items.push({
+          id: `${source}_${f}`,
+          name: f,
+          type,
+          source,
+          url: `${urlPrefix}/${encodeURIComponent(f)}`,
+          filePath: fp,
+        });
+      }
+    } catch {}
+  };
+
+  scanDir(path.join(VAULT_DIR, 'assets', 'images'), '/static/vault/assets/images', '已归档图片库', /\.(png|jpg|jpeg|webp)$/i, 'image');
+  scanDir(path.join(VAULT_DIR, 'assets', 'videos'), '/static/vault/assets/videos', '已归档视频库', /\.(mp4|mov|webm)$/i, 'video');
+  scanDir(path.join(VAULT_DIR, 'brand', 'expressions'), '/static/brand/expressions', '3D 表情包', /\.png$/i, 'image');
+  scanDir(LOCAL_MEDIA_DIR, '/static/local-media', '本地 E:\\素材', /\.(png|jpg|jpeg|webp|mp4|mov)$/i);
+  scanDir(LOCAL_BGM_DIR, '/static/local-bgm', '本地 BGM 曲库', /\.(mp3|wav|m4a)$/i, 'audio');
+
+  res.json({ ok: true, items: items.slice(0, 120) });
 });
 
 /** 扔一段真实口播音频/视频：去气口 + ASR词级字幕 + RMS口型包络 + 智能配镜 */

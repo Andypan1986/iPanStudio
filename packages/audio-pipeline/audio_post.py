@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-iPanStudio 广播级音频后期处理 + 60fps 声学门控 RMS 口型包络引擎
-1. FFmpeg 双遍 loudnorm 统一响度至 -16 LUFS（短视频/播客黄金标准）
-2. BGM 智能循环 + 人声侧链闪避 (Sidechain Ducking) 混音
-3. 带 220Hz~3600Hz 人声带通滤波 + VAD 门控的 60fps 逐帧 RMS 音量包络提取，
-   做到不说话瞬间 100% 闭嘴 (mouth=0)，开口毫秒级精确驱动 4 档像素对齐口型！
+iPanStudio 广播级音频后期处理 + 60fps 电影级自然舒缓口型曲线引擎
+核心升级：
+  1. FFmpeg 220Hz~3600Hz 人声带通滤波剥离底噪与喷麦
+  2. 零相位高斯低通平滑 (scipy.ndimage.gaussian_filter1d) 还原真实人类音节呼吸曲线 (3.5~5 音节/秒)，
+     彻底消除高频鬼畜抽搐与生硬跳切！
+  3. 同时输出连续浮点开合度 mouth_open (0.000~1.000)、语势缓动曲线 prosody (0.0~1.0)
+     与兼容离散档位 mouth (0/1/2/3)，供 Remotion 60fps 实现丝绸般连续交叉溶解对口型！
 """
 import argparse
 import json
@@ -16,6 +18,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
 
 
 def run_ffmpeg(args: List[str]) -> subprocess.CompletedProcess:
@@ -112,7 +115,7 @@ def mix_bgm_with_ducking(
     voice_path: str,
     bgm_path: str,
     output_path: str,
-    bgm_gain_db: float = -18.0,
+    bgm_gain_db: float = -19.0,
     fade_out_sec: float = 1.8,
 ) -> Dict:
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
@@ -162,11 +165,11 @@ def extract_rms_envelope(
     subtitles: Optional[List[Dict]] = None,
 ) -> Dict:
     """
-    高精度严丝合缝对口型引擎：
-    1. 用 220Hz~3600Hz 人声带通滤波剥离低频喷麦与环境底噪
-    2. 逐帧计算 60fps 精确 RMS 能量 + 快速启音/柔顺闭嘴非对称平滑 (Attack=0.72, Release=0.42)
-    3. 结合字幕真实词级区间进行静音门控（停顿间隔严禁误张嘴）
-    4. 通过 2 帧防抖滞回映射到 4 档嘴型 (0闭嘴 / 1微张 / 2说话 / 3重音大张)
+    电影级自然舒缓对口型曲线提取器：
+    - 220Hz~3600Hz 人声元音带通滤波，剔除环境杂音与呼吸低频
+    - 零相位高斯核平滑 (sigma ≈ 58ms) 保留自然音节波峰与柔缓起落，0 相位滞后、0 抽搐抖动
+    - 柔和渐变语音门控 (60ms 淡入淡出斜坡)，停顿瞬间自然闭嘴不突兀
+    - 输出 mouth_open (0.000~1.000 连续丝滑值) + prosody (超低频点头韵律) + mouth (0/1/2/3)
     """
     Path(output_json).parent.mkdir(parents=True, exist_ok=True)
     sr = 16000
@@ -197,71 +200,59 @@ def extract_rms_envelope(
 
     rms_values = np.zeros(total_frames, dtype=np.float32)
     for f in range(total_frames):
-        # 居中取 25ms 分析窗，确保视觉帧中心点与声学波形零相位偏移！
         center = int((f + 0.5) * hop)
-        half_win = int(sr * 0.0125)
+        half_win = int(sr * 0.018)  # 36ms 居中分析窗，兼顾音节饱满度与零相位同步
         start = max(0, center - half_win)
         end = min(len(samples), center + half_win)
         if end > start:
             chunk = samples[start:end]
             rms_values[f] = float(np.sqrt(np.mean(chunk * chunk) + 1e-12))
 
-    # 自适应噪底估算 + 97分位归一化
-    noise_floor = float(np.percentile(rms_values, 12)) if len(rms_values) > 20 else 0.0
-    ref = float(np.percentile(rms_values, 97)) if len(rms_values) > 10 else float(np.max(rms_values) + 1e-6)
+    # 软压缩曲线 (Gamma 0.72)：让人声中音量区段表现更温柔自然，避免动不动张成最大嘴
+    noise_floor = float(np.percentile(rms_values, 14)) if len(rms_values) > 20 else 0.0
+    ref = float(np.percentile(rms_values, 98)) if len(rms_values) > 10 else float(np.max(rms_values) + 1e-6)
     ref = max(ref - noise_floor, 1e-4)
-    norm = np.clip((rms_values - noise_floor * 1.15) / ref, 0.0, 1.0)
+    raw_norm = np.clip((rms_values - noise_floor * 1.2) / ref, 0.0, 1.0)
 
-    # 若提供词级/句级字幕，建立发声允许掩码（前后宽容 50ms 嘴型预备与自然闭合）
+    # 柔和语音门控（带 60ms 软斜坡，消除开闭嘴硬突变）
     gate = np.ones(total_frames, dtype=np.float32)
     if subtitles:
         gate = np.zeros(total_frames, dtype=np.float32)
         for cap in subtitles:
             words = cap.get("words") or [{"start": cap["start"], "end": cap["end"]}]
             for w in words:
-                f0 = max(0, int((float(w["start"]) - 0.04) * fps))
-                f1 = min(total_frames, int((float(w["end"]) + 0.05) * fps))
+                f0 = max(0, int((float(w["start"]) - 0.05) * fps))
+                f1 = min(total_frames, int((float(w["end"]) + 0.07) * fps))
                 gate[f0:f1] = 1.0
+        gate = gaussian_filter1d(gate, sigma=max(1.0, fps * 0.032))
+        gate = np.clip(gate * 1.15, 0.0, 1.0)
 
-    gated = norm * gate
+    gated = raw_norm * gate
 
-    # 非对称包络平滑：开口响应极快 (attack=0.75，0延迟跟上首音节)，闭口自然柔和 (release=0.42)
-    smoothed = np.zeros_like(gated)
-    for i in range(len(gated)):
-        if i == 0:
-            smoothed[i] = gated[i]
-        elif gated[i] >= smoothed[i - 1]:
-            smoothed[i] = 0.75 * gated[i] + 0.25 * smoothed[i - 1]
-        else:
-            smoothed[i] = 0.42 * gated[i] + 0.58 * smoothed[i - 1]
+    # 零相位高斯低通平滑 (sigma ≈ 55ms -> 约 3.3 帧 @ 60fps)：如电影动画曲线般舒缓自然，且严格零延迟！
+    smooth_rms = gaussian_filter1d(gated, sigma=max(1.5, fps * 0.055))
+    # 柔和非线性压缩，把日常口播主要落在 [0.15 ~ 0.78] 舒适谈吐区，仅重音爆点触及 >0.85 大张嘴
+    mouth_open = np.where(smooth_rms < 0.045, 0.0, np.power(np.clip((smooth_rms - 0.045) / 0.955, 0.0, 1.0), 0.78))
+    # 再做一次微平滑消除阈值拐角
+    mouth_open = gaussian_filter1d(mouth_open, sigma=max(1.0, fps * 0.025))
+    mouth_open = np.where(mouth_open < 0.03, 0.0, np.clip(mouth_open, 0.0, 1.0))
 
-    # 滞回量化 4 档嘴型 + 2 帧最短保持防鬼畜闪屏
-    mouth_levels: List[int] = []
-    prev_m = 0
-    hold_count = 0
-    for v in smoothed:
-        if v < 0.07:
-            cand = 0
-        elif v < 0.27:
-            cand = 1
-        elif v < 0.62:
-            cand = 2
-        else:
-            cand = 3
+    # 超低频语势韵律曲线 (sigma ≈ 240ms)，用于驱动自然温柔的头部点头与肩部微呼吸
+    prosody = gaussian_filter1d(mouth_open, sigma=max(4.0, fps * 0.24))
 
-        # 闭嘴优先响应，开口级别切换至少稳定 2 帧 (33ms) 保持观感丝滑
-        if cand == 0 or cand == prev_m or hold_count >= 2:
-            prev_m = cand
-            hold_count = 0
-        else:
-            hold_count += 1
-        mouth_levels.append(prev_m)
+    # 离散 4 档（保留给 QA 统计与兼容层）
+    mouth_levels = [
+        0 if v < 0.06 else (1 if v < 0.34 else (2 if v < 0.72 else 3))
+        for v in mouth_open
+    ]
 
     payload = {
         "fps": fps,
         "duration_sec": round(duration, 4),
         "total_frames": total_frames,
-        "rms": [round(float(x), 3) for x in smoothed],
+        "rms": [round(float(x), 3) for x in smooth_rms],
+        "mouth_open": [round(float(x), 3) for x in mouth_open],
+        "prosody": [round(float(x), 3) for x in prosody],
         "mouth": mouth_levels,
     }
     with open(output_json, "w", encoding="utf-8") as f:
@@ -276,7 +267,7 @@ def extract_rms_envelope(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="iPanStudio 音频后期处理与 60fps 口型包络工具")
+    parser = argparse.ArgumentParser(description="iPanStudio 音频后期处理与 60fps 自然口型曲线工具")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_norm = sub.add_parser("normalize", help="双遍响度归一至 -16 LUFS")
@@ -288,9 +279,9 @@ def main():
     p_mix.add_argument("--voice", required=True)
     p_mix.add_argument("--bgm", required=True)
     p_mix.add_argument("--output", required=True)
-    p_mix.add_argument("--gain-db", type=float, default=-18.0)
+    p_mix.add_argument("--gain-db", type=float, default=-19.0)
 
-    p_rms = sub.add_parser("rms", help="提取 60fps 声学门控 RMS 口型包络 JSON")
+    p_rms = sub.add_parser("rms", help="提取 60fps 自然舒缓口型曲线 JSON")
     p_rms.add_argument("--input", required=True)
     p_rms.add_argument("--output", required=True)
     p_rms.add_argument("--fps", type=int, default=60)

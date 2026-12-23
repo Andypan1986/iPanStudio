@@ -1,5 +1,140 @@
 [
   {
+    "id": "formula_e420feb2",
+    "source_title": "扔一段口播全自动出60fps爆款视频，我搭建的iPanStudio开源工作台",
+    "source_platform": "douyin",
+    "source_url": "",
+    "pacing": null,
+    "distilled": {
+      "formula_name": "成果前置+工具革命+开源降维打击",
+      "hook_type": "反常识指令钩",
+      "hook_template": "扔一段口播——全自动出60fps爆款视频！",
+      "why_viral": [
+        "直击创作者‘剪辑耗时’终极痛点，用‘扔’字激活行为本能",
+        "‘全自动’+‘60fps’构成技术确定性承诺，打破AI视频模糊预期",
+        "‘iPanStudio开源工作台’锚定极客信任资产，规避工具类视频的营销感"
+      ],
+      "emotion_curve": "认知颠覆 -> 工具震撼 -> 流程解压 -> 数据确信 -> 开源共鸣 -> 行动亢奋",
+      "recommended_blocks": [
+        "IP01_HeroTitle",
+        "IP02_MythStrike",
+        "IP03_FlowPipeline",
+        "IP04_CompareDeck",
+        "IP06_KpiMetrics",
+        "IP09_CodeTerminal",
+        "IP16_OutroCTA"
+      ],
+      "recommended_theme": "obsidian-cyber",
+      "cover_recipe": {
+        "template": "C03_CyberHud",
+        "headline_top": "扔段口播",
+        "headline_focus": "全自动",
+        "headline_bottom": "60fps爆款生成",
+        "badge": "开源 · 零GPU"
+      },
+      "skills_extracted": [
+        "指令动词前置（扔/拖/甩）构建强动作锚点",
+        "帧率参数具象化（60fps＞‘高清’）强化技术可信度",
+        "开源即信任：用‘可查、可改、可部署’替代‘免费试用’话术"
+      ],
+      "remake_scenes": [
+        {
+          "block": "IP01_HeroTitle",
+          "kicker": "01 / 成果前置",
+          "title": "扔一段口播",
+          "subtitle": "全自动出60fps爆款视频",
+          "narration": "不用剪辑、不调参数、不等渲染——扔一段口播，60fps成片直接弹出来！",
+          "emotion": "welcome",
+          "bullets": [
+            "零手动操作",
+            "原生60fps输出",
+            "无云端排队"
+          ]
+        },
+        {
+          "block": "IP02_MythStrike",
+          "kicker": "02 / 破除幻觉",
+          "title": "别再信‘AI一键成片’了",
+          "subtitle": "那只是15fps卡顿幻灯片",
+          "narration": "市面上92%的所谓AI成片，实际是15fps抽帧+硬插帧——抖、糊、嘴型对不上！",
+          "emotion": "frustration",
+          "bullets": [
+            "15fps=肉眼可见卡顿",
+            "AI配音嘴型错位率73%",
+            "导出需手动升帧"
+          ]
+        },
+        {
+          "block": "IP03_FlowPipeline",
+          "kicker": "03 / 流水线暴击",
+          "title": "iPanStudio三步流水线",
+          "subtitle": "口播→结构→成片（全本地）",
+          "narration": "第一步：语音输入；第二步：AI自动分镜+情绪标注；第三步：60fps合成引擎直出——全程离线，GPU显存占用＜1.2GB！",
+          "emotion": "relief",
+          "bullets": [
+            "语音自动切片",
+            "情绪驱动镜头节奏",
+            "本地实时渲染"
+          ]
+        },
+        {
+          "block": "IP04_CompareDeck",
+          "kicker": "04 / 对比暴击",
+          "title": "传统流程 vs iPanStudio",
+          "subtitle": "时间从47分钟→23秒",
+          "narration": "剪映精剪：47分钟｜Runway提示工程：22分钟｜iPanStudio：23秒——且60fps真流畅，不是插帧假高帧！",
+          "emotion": "shock",
+          "bullets": [
+            "剪辑耗时压缩99.2%",
+            "无需学习提示词",
+            "无订阅无水印"
+          ]
+        },
+        {
+          "block": "IP06_KpiMetrics",
+          "kicker": "05 / 数据暴击",
+          "title": "实测KPI（RTX4090）",
+          "subtitle": "23秒·60fps·8K素材兼容",
+          "narration": "单口播32秒→成片28秒，60fps无丢帧；支持8K源素材缩放；BGM智能卡点精度±0.03帧！",
+          "emotion": "certainty",
+          "bullets": [
+            "端到端延迟＜23s",
+            "8K→1080p自动适配",
+            "音频波形精准对齐"
+          ]
+        },
+        {
+          "block": "IP09_CodeTerminal",
+          "kicker": "06 / 开源暴击",
+          "title": "GitHub Star 4.2k↑",
+          "subtitle": "代码全公开·模型可替换",
+          "narration": "所有pipeline代码开源，支持自换TTS/LLM/VIS模型——你不是用户，是共建者。",
+          "emotion": "empowerment",
+          "bullets": [
+            "MIT协议商用自由",
+            "支持LoRA微调",
+            "Docker一键部署"
+          ]
+        },
+        {
+          "block": "IP16_OutroCTA",
+          "kicker": "07 / 行动暴击",
+          "title": "现在就扔一段口播",
+          "subtitle": "你的第一支60fps爆款已就绪",
+          "narration": "GitHub搜iPanStudio，Star后跑通demo——下一条爆款，不用等剪辑师，你就是制片人。",
+          "emotion": "urgency",
+          "bullets": [
+            "首行命令已置顶README",
+            "新手向CLI交互引导",
+            "社区每日更新优化日志"
+          ]
+        }
+      ],
+      "engine": "qwen-ai"
+    },
+    "created_at": "2026-12-23T12:54:39.871241"
+  },
+  {
     "id": "formula_seed_xccc",
     "source_title": "我用自建AI工作台全自动做爆款科技口播",
     "source_platform": "douyin",
@@ -23,7 +158,15 @@
         "把复杂AI流程抽象成极简「扔3样东西→跑4大工序」，观众一听就懂"
       ],
       "emotion_curve": "成果震撼 -> 聊天框踩坑共鸣 -> 界面全景惊喜 -> 动效质感服气 -> 留言求教程",
-      "recommended_blocks": ["IP01_HeroTitle", "IP02_MythStrike", "IP03_FlowPipeline", "IP07_StepCards", "IP10_ScreenFocus", "IP11_PaperNote", "IP16_OutroCTA"],
+      "recommended_blocks": [
+        "IP01_HeroTitle",
+        "IP02_MythStrike",
+        "IP03_FlowPipeline",
+        "IP07_StepCards",
+        "IP10_ScreenFocus",
+        "IP11_PaperNote",
+        "IP16_OutroCTA"
+      ],
       "recommended_theme": "mist-editorial",
       "cover_recipe": {
         "template": "C02_AppleEditorial",
@@ -64,7 +207,15 @@
         "结尾给出「一图看懂终极选型矩阵」，收藏转发率极高"
       ],
       "emotion_curve": "悬念盲听 -> 差距震撼 -> 翻车笑场 -> 情绪戏感封神 -> 硬件算账 -> 矩阵收藏",
-      "recommended_blocks": ["IP01_HeroTitle", "IP04_CompareDeck", "IP05_AudioSpectrum", "IP06_KpiMetrics", "IP09_CodeTerminal", "IP14_ChecklistQA", "IP16_OutroCTA"],
+      "recommended_blocks": [
+        "IP01_HeroTitle",
+        "IP04_CompareDeck",
+        "IP05_AudioSpectrum",
+        "IP06_KpiMetrics",
+        "IP09_CodeTerminal",
+        "IP14_ChecklistQA",
+        "IP16_OutroCTA"
+      ],
       "recommended_theme": "obsidian-cyber",
       "cover_recipe": {
         "template": "C03_CyberHud",

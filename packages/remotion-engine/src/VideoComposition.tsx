@@ -49,7 +49,9 @@ const SceneWrapper: React.FC<{
   storyboard: StoryboardData;
   rmsSlice: number[];
   mouthSlice: number[];
-}> = ({ scene, storyboard, rmsSlice, mouthSlice }) => {
+  mouthOpenSlice: number[];
+  prosodySlice: number[];
+}> = ({ scene, storyboard, rmsSlice, mouthSlice, mouthOpenSlice, prosodySlice }) => {
   const frame = useCurrentFrame();
   const { width, height, durationInFrames } = useVideoConfig();
   const isPortrait = height > width;
@@ -63,7 +65,6 @@ const SceneWrapper: React.FC<{
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
   );
 
-  // 首尾大景优先使用对应情绪表情或半身立绘
   const heroAvatarUrl = storyboard.avatar?.enabled
     ? (scene.emotion && storyboard.avatar.expressions?.[scene.emotion] && scene.block === 'IP16_OutroCTA'
         ? storyboard.avatar.expressions[scene.emotion]
@@ -104,7 +105,7 @@ const SceneWrapper: React.FC<{
         />
       </div>
 
-      {/* 角落 3D IP 像素级 4 档严丝合缝对口型浮窗（全片包括开场也可口型同步） */}
+      {/* 角落 3D IP 电影级舒缓自然连续对口型浮窗 */}
       {storyboard.avatar?.enabled && scene.showAvatar !== false && (
         <AvatarPresenter
           avatarUrl={storyboard.avatar.avatarUrl || storyboard.avatar.bustUrl}
@@ -112,6 +113,8 @@ const SceneWrapper: React.FC<{
           expressions={storyboard.avatar.expressions}
           rms={rmsSlice}
           mouth={mouthSlice}
+          mouthOpen={mouthOpenSlice}
+          prosody={prosodySlice}
           emotion={scene.emotion || 'explain'}
           theme={theme}
           name={storyboard.avatar.name}
@@ -126,6 +129,8 @@ export const VideoComposition: React.FC<{ storyboard: StoryboardData }> = ({ sto
   const theme = STUDIO_THEMES[storyboard.theme] || STUDIO_THEMES['obsidian-cyber'];
   const rmsAll = storyboard.audio?.rmsData || [];
   const mouthAll = storyboard.audio?.mouthData || [];
+  const mouthOpenAll = storyboard.audio?.mouthOpenData || [];
+  const prosodyAll = storyboard.audio?.prosodyData || [];
 
   let cursorFrames = 0;
 
@@ -139,6 +144,8 @@ export const VideoComposition: React.FC<{ storyboard: StoryboardData }> = ({ sto
         cursorFrames = startFrame + durationInFrames;
         const rmsSlice = rmsAll.slice(startFrame, startFrame + durationInFrames);
         const mouthSlice = mouthAll.slice(startFrame, startFrame + durationInFrames);
+        const mouthOpenSlice = mouthOpenAll.slice(startFrame, startFrame + durationInFrames);
+        const prosodySlice = prosodyAll.slice(startFrame, startFrame + durationInFrames);
 
         return (
           <Sequence
@@ -147,7 +154,14 @@ export const VideoComposition: React.FC<{ storyboard: StoryboardData }> = ({ sto
             durationInFrames={durationInFrames}
             name={`${scene.block} - ${scene.title}`}
           >
-            <SceneWrapper scene={scene} storyboard={storyboard} rmsSlice={rmsSlice} mouthSlice={mouthSlice} />
+            <SceneWrapper
+              scene={scene}
+              storyboard={storyboard}
+              rmsSlice={rmsSlice}
+              mouthSlice={mouthSlice}
+              mouthOpenSlice={mouthOpenSlice}
+              prosodySlice={prosodySlice}
+            />
           </Sequence>
         );
       })}

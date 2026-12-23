@@ -19,6 +19,29 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  createFromNarration: (file: File, opts: { aspect: string; theme: string; fps: number; cutSilence: boolean; title?: string }) => {
+    const fd = new FormData();
+    fd.append('media', file);
+    fd.append('aspect', opts.aspect);
+    fd.append('theme', opts.theme);
+    fd.append('fps', String(opts.fps));
+    fd.append('cutSilence', String(opts.cutSilence));
+    if (opts.title) fd.append('title', opts.title);
+    return req('/api/projects/create-from-narration', { method: 'POST', body: fd });
+  },
+  uploadSceneMedia: (id: string, file: File, analyzeScreen = false) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('analyzeScreen', String(analyzeScreen));
+    return req(`/api/projects/${id}/upload-media`, { method: 'POST', body: fd });
+  },
+  mixBgm: (id: string, bgmPath: string, bgmName: string, gainDb = -19) =>
+    req(`/api/projects/${id}/mix-bgm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bgmPath, bgmName, gainDb }),
+    }),
+  getVaultMedia: () => req('/api/vault/media'),
   saveStoryboard: (id: string, storyboard: any) =>
     req(`/api/projects/${id}/storyboard`, {
       method: 'PUT',

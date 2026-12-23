@@ -1,7 +1,10 @@
 import React from 'react';
-import { Img, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Img, OffthreadVideo, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { BlockProps } from './MotionBlocks';
 import { FONT_STACK_BODY, FONT_STACK_DISPLAY, FONT_STACK_MONO, StudioTheme } from '../themes/presets';
+
+const isVideoMedia = (url?: string, mediaType?: string) =>
+  mediaType === 'video' || Boolean(url && /\.(mp4|mov|webm|mkv)(\?|$)/i.test(url));
 
 const useEnter = (delay = 0) => {
   const frame = useCurrentFrame();
@@ -143,7 +146,11 @@ export const IP10_ScreenFocus: React.FC<BlockProps> = ({ scene, theme, isPortrai
           }}
         >
           {scene.mediaUrl ? (
-            <Img src={scene.mediaUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            isVideoMedia(scene.mediaUrl, scene.mediaType) ? (
+              <OffthreadVideo src={scene.mediaUrl} muted style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ) : (
+              <Img src={scene.mediaUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            )
           ) : (
             /* 高颜值工作台界面矢量示意（未传录屏时自动呈现） */
             <div style={{ width: '88%', height: '82%', borderRadius: 22, border: `1.5px solid ${theme.borderStrong}`, background: theme.surfaceElevated, padding: 28, display: 'grid', gridTemplateColumns: '220px 1fr', gap: 20 }}>
@@ -456,10 +463,16 @@ export const IP15_SplitShowcase: React.FC<BlockProps> = ({ scene, theme, isPortr
   return (
     <div style={{ width: '100%', display: 'grid', gridTemplateColumns: isPortrait ? '1fr' : '1.1fr 0.9fr', gap: 32, alignItems: 'center' }}>
       <div style={{ ...cardStyle(theme, true), height: isPortrait ? 560 : 540, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: e1 }}>
-        {scene.mediaUrl || avatarBustUrl ? (
-          <Img src={scene.mediaUrl || avatarBustUrl!} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+        {scene.mediaUrl ? (
+          isVideoMedia(scene.mediaUrl, scene.mediaType) ? (
+            <OffthreadVideo src={scene.mediaUrl} muted style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ) : (
+            <Img src={scene.mediaUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          )
+        ) : avatarBustUrl ? (
+          <Img src={avatarBustUrl} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         ) : (
-          <div style={{ fontSize: 32, color: theme.textMuted }}>素材槽位 A-Roll</div>
+          <div style={{ fontSize: 32, color: theme.textMuted }}>拖入图片或视频素材到 A-Roll 槽位</div>
         )}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 22, opacity: e2 }}>

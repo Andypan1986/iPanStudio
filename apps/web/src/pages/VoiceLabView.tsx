@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AudioWaveform, Cpu, Mic, Play, ShieldCheck, Upload } from 'lucide-react';
 import { api } from '../lib/api';
+import { DropZone } from '../components/DropZone';
 
 export const VoiceLabView: React.FC<{ onNotify: (msg: string) => void }> = ({ onNotify }) => {
   const [env, setEnv] = useState<any>(null);
@@ -44,9 +45,7 @@ export const VoiceLabView: React.FC<{ onNotify: (msg: string) => void }> = ({ on
     }
   };
 
-  const handleLocalEnroll = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleLocalEnrollFile = async (file: File) => {
     setBusy(true);
     try {
       const fd = new FormData();
@@ -55,7 +54,7 @@ export const VoiceLabView: React.FC<{ onNotify: (msg: string) => void }> = ({ on
       fd.append('name', voiceName);
       await api.enrollVoice(fd);
       await loadEnv();
-      onNotify('✅ 10 秒专属原声已清洗至 -16 LUFS 并入库（可供 IndexTTS 零样本克隆调用）！');
+      onNotify(`✅ 原声「${file.name}」已清洗至 -16 LUFS 并入库！`);
     } catch (err: any) {
       onNotify(`❌ ${err.message}`);
     } finally {
@@ -195,11 +194,16 @@ export const VoiceLabView: React.FC<{ onNotify: (msg: string) => void }> = ({ on
           </div>
 
           <div className="p-3.5 rounded-xl bg-slate-900/70 border border-white/10 space-y-2">
-            <div className="text-xs font-bold text-sky-300">方式 A：上传 8~15 秒本地干净原声（保存参考声纹）</div>
-            <label className="w-full py-3 rounded-xl border border-dashed border-sky-400/40 hover:bg-sky-500/10 text-xs text-sky-200 flex items-center justify-center gap-2 cursor-pointer">
-              <Upload className="w-4 h-4" /> 选择本地 WAV / MP3 录音文件
-              <input type="file" accept="audio/*" onChange={handleLocalEnroll} className="hidden" />
-            </label>
+            <div className="text-xs font-bold text-sky-300">方式 A：拖入或选择 8~15 秒本地干净原声</div>
+            <DropZone
+              compact
+              accept="audio/*,video/*"
+              title="拖拽原声录音 / 口播视频到这里，或点击选择"
+              subtitle="自动抽离人声并归一至 -16 LUFS 存入声纹库"
+              onFile={handleLocalEnrollFile}
+              disabled={busy}
+              icon={<Upload className="w-4 h-4" />}
+            />
           </div>
 
           <div className="p-3.5 rounded-xl bg-slate-900/70 border border-white/10 space-y-2">
