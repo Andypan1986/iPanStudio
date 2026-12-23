@@ -53,4 +53,10 @@ Thumbs.db
 *.log
 
 .tools/
+vault/brand/voices.json
+vault/brand/voices/*.wav
+vault/brand/voices/*.mp3
+vault/brand/voices/*.m4a
+vault/assets/audio_previews/
+
 

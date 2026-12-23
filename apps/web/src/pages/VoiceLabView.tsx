@@ -9,7 +9,7 @@ export const VoiceLabView: React.FC<{ onNotify: (msg: string) => void }> = ({ on
     '2026年，特斯拉FSD v14.3.8配合Agent Loop，把延迟压低了12.5%，直接降维打击GPT-4o！iPanStudio支持9:16与16:9全平台60fps出片，响度严格对齐-16 LUFS。'
   );
   const [normalized, setNormalized] = useState('');
-  const [engine, setEngine] = useState<'auto' | 'cosyvoice' | 'indextts' | 'edge'>('auto');
+  const [engine, setEngine] = useState<'auto' | 'local-clone' | 'cosyvoice' | 'indextts' | 'edge'>('auto');
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [cosyUrl, setCosyUrl] = useState('');
   const [voiceName, setVoiceName] = useState('我的专属克隆声纹');
@@ -83,7 +83,18 @@ export const VoiceLabView: React.FC<{ onNotify: (msg: string) => void }> = ({ on
   return (
     <div className="space-y-5">
       {/* 硬件与多引擎矩阵看板 */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="glass-panel rounded-2xl p-4 space-y-1.5 border border-emerald-400/30">
+          <div className="flex items-center justify-between text-xs font-mono text-emerald-400">
+            <span>ENGINE 00 · 本地零费克隆</span>
+            <span className={env?.engines?.['local-clone']?.available ? 'text-emerald-400' : 'text-slate-500'}>
+              {env?.engines?.['local-clone']?.available ? '● READY' : '○ 待装模型'}
+            </span>
+          </div>
+          <div className="text-sm font-black text-white">OpenVoice V2 CPU 免费克隆</div>
+          <div className="text-xs text-slate-400">纯 CPU 零显存、零费用，自动匹配音域 + 保留毫秒级词边界</div>
+        </div>
+
         <div className="glass-panel rounded-2xl p-4 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-mono text-sky-400">
             <span>ENGINE 01 · 云端零显存克隆</span>
@@ -92,7 +103,7 @@ export const VoiceLabView: React.FC<{ onNotify: (msg: string) => void }> = ({ on
             </span>
           </div>
           <div className="text-sm font-black text-white">阿里云 CosyVoice v3.5</div>
-          <div className="text-xs text-slate-400">无独显电脑首选，10 秒原声极速复刻，零显存占用</div>
+          <div className="text-xs text-slate-400">云端 10 秒原声极速复刻，零本地算力占用</div>
         </div>
 
         <div className="glass-panel rounded-2xl p-4 space-y-1.5">
@@ -103,11 +114,11 @@ export const VoiceLabView: React.FC<{ onNotify: (msg: string) => void }> = ({ on
             </span>
           </div>
           <div className="text-sm font-black text-white">IndexTTS 1.5 / 2.0 + 8维情绪</div>
-          <div className="text-xs text-slate-400">有 4GB+/8GB+ 显卡用户可一键本地零费用无限克隆</div>
+          <div className="text-xs text-slate-400">有 4GB+/8GB+ 显卡用户可一键本地高保真克隆</div>
         </div>
 
         <div className="glass-panel rounded-2xl p-4 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-mono text-emerald-400">
+          <div className="flex items-center justify-between text-xs font-mono text-cyan-400">
             <span>ENGINE 03 · 零成本旗舰兜底</span>
             <span className="text-emerald-400">● READY</span>
           </div>
@@ -143,6 +154,7 @@ export const VoiceLabView: React.FC<{ onNotify: (msg: string) => void }> = ({ on
               className="bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
             >
               <option value="auto">智能自适应引擎</option>
+              <option value="local-clone">本地免费声音克隆 (OpenVoice V2 CPU)</option>
               <option value="cosyvoice">阿里云 CosyVoice v3.5</option>
               <option value="indextts">本地 IndexTTS</option>
               <option value="edge">Edge-TTS 免费主播</option>

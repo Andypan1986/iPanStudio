@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
+r"""
 iPanStudio 真·8 音素 Viseme 对口型 + 真实眨眼对齐引擎 (Offline CPU Real-Time)
 彻底告别“仅凭音量一张一合”！
 融合三层信号精准算出每一帧（30/60fps）的真实发音嘴型 (Viseme)：

@@ -87,7 +87,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [busyMsg, setBusyMsg] = useState<string | null>(null);
   const [pickerMode, setPickerMode] = useState<'visual' | 'bgm' | null>(null);
-  const [voiceEngine, setVoiceEngine] = useState<'auto' | 'cosyvoice' | 'indextts' | 'edge'>('auto');
+  const [voiceEngine, setVoiceEngine] = useState<'auto' | 'local-clone' | 'cosyvoice' | 'indextts' | 'edge'>('auto');
   const [analyzeScreenOnDrop, setAnalyzeScreenOnDrop] = useState(true);
   const [s2vRes, setS2vRes] = useState<'480P' | '720P'>('480P');
 
@@ -674,7 +674,8 @@ export const EditorView: React.FC<EditorViewProps> = ({
                           className="flex-1 bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-slate-200"
                         >
                           <option value="auto">智能自适应声源</option>
-                          <option value="cosyvoice">CosyVoice 声音克隆</option>
+                          <option value="local-clone">本地免费克隆 (OpenVoice V2 CPU)</option>
+                          <option value="cosyvoice">CosyVoice 云端克隆</option>
                           <option value="edge">Edge-TTS 极速主播</option>
                           <option value="indextts">IndexTTS 本地 GPU</option>
                         </select>

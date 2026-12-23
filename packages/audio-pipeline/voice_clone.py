@@ -27,6 +27,29 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 VOICES_REGISTRY = ROOT_DIR / "vault" / "brand" / "voices.json"
 
 
+def get_default_local_ref_audio() -> Optional[str]:
+    """优先从 voices.json 获取最新上传的本地参考原声，其次扫描 vault/brand/voices/*.wav"""
+    for r in load_voices_registry():
+        p = r.get("local_path") or (r.get("voice_id") if r.get("engine") in ("indextts", "local-clone", "local") else None)
+        if p and Path(p).exists():
+            return str(Path(p).resolve())
+    voices_dir = ROOT_DIR / "vault" / "brand" / "voices"
+    if voices_dir.exists():
+        wavs = sorted(voices_dir.glob("*.wav"), key=lambda x: x.stat().st_mtime, reverse=True)
+        if wavs:
+            return str(wavs[0].resolve())
+    return None
+
+
+def _is_local_clone_available() -> bool:
+    try:
+        from local_voice_clone import is_local_clone_ready
+
+        return bool(is_local_clone_ready())
+    except Exception:
+        return False
+
+
 def detect_environment() -> Dict:
     gpu_info = {"has_nvidia": False, "name": None, "vram_mb": 0}
     try:
@@ -45,6 +68,8 @@ def detect_environment() -> Dict:
         pass
 
     has_dashscope = bool(os.environ.get("DASHSCOPE_API_KEY"))
+    local_clone_ready = _is_local_clone_available()
+    local_ref_audio = get_default_local_ref_audio()
     indextts_url = os.environ.get("INDEXTTS_API_URL", "http://127.0.0.1:7860")
     indextts_online = False
     try:
@@ -54,7 +79,10 @@ def detect_environment() -> Dict:
     except Exception:
         pass
 
-    if indextts_online:
+    if local_clone_ready and local_ref_audio:
+        recommended = "local-clone"
+        reason = "已部署纯本地 OpenVoice V2 ONNX 零费用声音克隆引擎，且已绑定你的专属原声，无需显卡/无需充值即可直接克隆配音！"
+    elif indextts_online:
         recommended = "indextts"
         reason = "检测到本地 IndexTTS 服务在线，可零费用本地高保真声音克隆"
     elif has_dashscope:
@@ -67,11 +95,17 @@ def detect_environment() -> Dict:
         )
     else:
         recommended = "edge"
-        reason = "零配置开箱即用 Edge-TTS 免费主播配音（配置 DASHSCOPE_API_KEY 或部署 IndexTTS 后即可解锁原声克隆）"
+        reason = "零配置开箱即用 Edge-TTS 免费主播配音（上传 10 秒原声即可解锁纯本地零费用声音克隆）"
 
     return {
         "gpu": gpu_info,
         "engines": {
+            "local-clone": {
+                "available": local_clone_ready,
+                "has_ref_audio": bool(local_ref_audio),
+                "ref_audio": local_ref_audio,
+                "label": "本地免费声音克隆（OpenVoice V2 CPU · 零显卡零费用）",
+            },
             "cosyvoice": {
                 "available": has_dashscope,
                 "label": "阿里云 CosyVoice v3.5（零显存云端克隆）",
@@ -289,23 +323,39 @@ def speak_text(
     env = detect_environment()
 
     chosen = engine
+    local_ref = ref_audio or get_default_local_ref_audio()
     if chosen == "auto":
-        if env["engines"]["indextts"]["available"] and ref_audio:
+        if env["engines"]["local-clone"]["available"] and local_ref:
+            chosen = "local-clone"
+        elif env["engines"]["indextts"]["available"] and local_ref:
             chosen = "indextts"
         elif env["engines"]["cosyvoice"]["available"] and (voice_id or env["engines"]["cosyvoice"]["saved_voice_id"]):
             chosen = "cosyvoice"
         else:
             chosen = "edge"
 
-    raw_out = str(Path(output_path).with_suffix(".raw.mp3"))
+    raw_out = str(Path(output_path).with_suffix(".raw.wav" if chosen == "local-clone" else ".raw.mp3"))
     boundaries: List[Dict] = []
     fallback_note = None
+    clone_meta: Optional[Dict] = None
 
     try:
-        if chosen == "cosyvoice":
+        if chosen == "local-clone":
+            if not local_ref:
+                raise RuntimeError("本地声音克隆需要先在「品牌资产 → 声纹克隆」上传 8~15 秒参考原声")
+            from local_voice_clone import synthesize_local_cloned
+
+            _, boundaries, clone_meta = synthesize_local_cloned(
+                clean_text=clean_text,
+                output_wav=raw_out,
+                ref_audio=local_ref,
+                rate=rate,
+                tau=0.32,
+            )
+        elif chosen == "cosyvoice":
             _, boundaries = synthesize_cosyvoice(clean_text, raw_out, voice_id=voice_id)
         elif chosen == "indextts":
-            ref = ref_audio or get_default_enrolled_voice("indextts")
+            ref = local_ref or get_default_enrolled_voice("indextts")
             if not ref:
                 raise RuntimeError("IndexTTS 需要先提供 8-10 秒参考音频")
             _, boundaries = synthesize_indextts(clean_text, raw_out, ref_audio=ref)
@@ -317,6 +367,7 @@ def speak_text(
         if chosen != "edge":
             fallback_note = f"{chosen} 引擎调用失败 ({e})，已自动无缝兜底至 Edge-TTS"
             chosen = "edge"
+            raw_out = str(Path(output_path).with_suffix(".raw.mp3"))
             _, boundaries = synthesize_edge(clean_text, raw_out, voice=None, rate=rate)
         else:
             raise
@@ -344,6 +395,7 @@ def speak_text(
     return {
         "engine_used": chosen,
         "fallback_note": fallback_note,
+        "clone_meta": clone_meta,
         "raw_text": raw_text,
         "normalized_text": clean_text,
         "output": output_path,
@@ -390,6 +442,9 @@ def build_exact_captions(
         "Q A": "QA",
         "I P": "IP",
         "A I": "AI",
+        "二K": "2K",
+        "四K": "4K",
+        "S F X": "SFX",
         "V 十四点三点八": "v14.3.8",
         "GPT 四 o": "GPT-4o",
     }
@@ -647,10 +702,6 @@ def batch_voice_storyboard(
     )
     raw_master.unlink(missing_ok=True)
 
-    # 结合精确词级字幕门控提取 60fps 口型包络（从无损 master.wav 提取，0 mp3 帧延迟！）
-    rms_json = out_path / "rms_envelope.json"
-    rms_res = extract_rms_envelope(str(master_wav), str(rms_json), fps=fps, subtitles=all_captions)
-
     sub_json_path = out_path / "subtitles.json"
     with open(sub_json_path, "w", encoding="utf-8") as f:
         json.dump(all_captions, f, ensure_ascii=False, indent=2)
@@ -659,6 +710,15 @@ def batch_voice_storyboard(
     with open(srt_path, "w", encoding="utf-8") as f:
         for i, cap in enumerate(all_captions, 1):
             f.write(f"{i}\n{_fmt_srt(cap['start'])} --> {_fmt_srt(cap['end'])}\n{cap['text']}\n\n")
+
+    # 优先使用 Rhubarb + pypinyin + 共振峰 8 音素精准对口型引擎（从无损 master.wav 提取，0 mp3 帧延迟！）
+    rms_json = out_path / "rms_envelope.json"
+    try:
+        from phoneme_lipsync import compute_phoneme_lipsync
+
+        rms_res = compute_phoneme_lipsync(str(master_wav), str(rms_json), fps=fps, subtitles_path=str(sub_json_path))
+    except Exception:
+        rms_res = extract_rms_envelope(str(master_wav), str(rms_json), fps=fps, subtitles=all_captions)
 
     exact_total_sec = round(cursor_frames / fps, 4)
     sb["fps"] = fps
@@ -686,7 +746,10 @@ def batch_voice_storyboard(
         "lufs": norm_wav["after_lufs"],
         "caption_count": len(all_captions),
         "word_aligned": all(bool(c.get("words")) for c in all_captions),
-        "speaking_ratio": rms_res["speaking_ratio"],
+        "speaking_ratio": rms_res.get("speaking_ratio"),
+        "lipsync_engine": rms_res.get("engine", "rms"),
+        "rhubarb_cues_count": rms_res.get("rhubarb_cues_count", 0),
+        "viseme_dist": rms_res.get("viseme_dist"),
     }
 
 
@@ -713,15 +776,15 @@ def main():
     p_spk = sub.add_parser("speak", help="单段文本清洗+配音合成")
     p_spk.add_argument("--text", required=True)
     p_spk.add_argument("--output", required=True)
-    p_spk.add_argument("--engine", default="auto", choices=["auto", "cosyvoice", "indextts", "edge"])
+    p_spk.add_argument("--engine", default="auto", choices=["auto", "local-clone", "cosyvoice", "indextts", "edge"])
     p_spk.add_argument("--voice-id", default=None)
     p_spk.add_argument("--ref-audio", default=None)
     p_spk.add_argument("--rate", default="+4%")
 
-    p_batch = sub.add_parser("batch-storyboard", help="按分镜批量配音+毫秒词级字幕+60fps口型包络")
+    p_batch = sub.add_parser("batch-storyboard", help="按分镜批量配音+毫秒词级字幕+8音素口型包络")
     p_batch.add_argument("--storyboard", required=True)
     p_batch.add_argument("--out-dir", required=True)
-    p_batch.add_argument("--engine", default="auto", choices=["auto", "cosyvoice", "indextts", "edge"])
+    p_batch.add_argument("--engine", default="auto", choices=["auto", "local-clone", "cosyvoice", "indextts", "edge"])
     p_batch.add_argument("--voice-id", default=None)
     p_batch.add_argument("--ref-audio", default=None)
     p_batch.add_argument("--fps", type=int, default=60)

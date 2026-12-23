@@ -283,27 +283,14 @@ export const DynamicStageAvatar: React.FC<{ storyboard: StoryboardData }> = ({ s
       );
     }
 
-    // 优先级 2：真 8 音素 Viseme (X/M/A/E/O/U/F/S) + 自然眨眼精准对口型！
+    // 优先级 2：真 8 音素 Viseme (X/M/A/E/O/U/F/S) + 自然眨眼精准对口型（100% 同源亚像素齐头齐眼）
     if (hasVisemes) {
       const activeSrc = isBlinking ? visemeMap['blink'] : visemeMap[curViseme] || visemeMap['X'];
       const underSrc = visemeMap[prevViseme] || visemeMap['X'];
       return (
         <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-          {underSrc && underSrc !== activeSrc && (
-            <Img
-              src={underSrc}
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: isCutout ? 'contain' : 'cover',
-                objectPosition: 'center top',
-              }}
-            />
-          )}
           <Img
-            src={activeSrc}
+            src={underSrc}
             style={{
               position: 'absolute',
               inset: 0,
@@ -311,9 +298,22 @@ export const DynamicStageAvatar: React.FC<{ storyboard: StoryboardData }> = ({ s
               height: '100%',
               objectFit: isCutout ? 'contain' : 'cover',
               objectPosition: 'center top',
-              opacity: underSrc !== activeSrc ? 0.88 : 1,
             }}
           />
+          {activeSrc !== underSrc && (
+            <Img
+              src={activeSrc}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: isCutout ? 'contain' : 'cover',
+                objectPosition: 'center top',
+                opacity: 0.95,
+              }}
+            />
+          )}
         </div>
       );
     }
@@ -429,7 +429,7 @@ export const DynamicStageAvatar: React.FC<{ storyboard: StoryboardData }> = ({ s
             );
           })}
           <span style={{ marginLeft: 3 }}>
-            {useAiVideo ? 'AI LIVE' : hasVisemes ? `SYNC·${curViseme}` : storyboard.avatar.name || 'iPan AI'}
+            {useAiVideo ? 'AI LIVE' : storyboard.avatar.name || 'iPan 主播'}
           </span>
         </div>
       )}
