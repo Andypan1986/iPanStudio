@@ -73,11 +73,18 @@ export interface SceneItem {
   showAvatar?: boolean;
 }
 
+export interface SubtitleWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
 export interface SubtitleItem {
   text: string;
   start: number;
   end: number;
   keywords?: string[];
+  words?: SubtitleWord[];
 }
 
 export interface CoverConfig {
@@ -112,6 +119,9 @@ export interface StoryboardData {
     bustUrl: string;
     avatarUrl: string;
     fullUrl?: string;
+    turnaroundUrl?: string;
+    mouthFrames?: [string, string, string, string];
+    expressions?: Record<string, string>;
     name: string;
   };
   audio?: {
@@ -119,6 +129,7 @@ export interface StoryboardData {
     masterPath?: string;
     rmsUrl?: string;
     rmsData?: number[];
+    mouthData?: number[];
     lufs?: number;
     engine?: string;
   };

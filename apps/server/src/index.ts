@@ -198,13 +198,35 @@ app.get('/api/projects/:id', (req, res) => {
   const storyboard = readJsonSafe<any>(sbPath, null);
   const qa = readJsonSafe<any>(path.join(dir, 'qa-report.json'), null);
   // 附带 Web 可访问 URL
-  if (storyboard?.audio?.masterPath && fs.existsSync(storyboard.audio.masterPath)) {
+  const masterMp3 = path.join(dir, 'audio', 'master.mp3');
+  if (fs.existsSync(masterMp3)) {
+    storyboard.audio = storyboard.audio || {};
+    storyboard.audio.masterUrl = `/static/projects/${String(req.params.id)}/audio/master.mp3`;
+  } else if (storyboard?.audio?.masterPath && fs.existsSync(storyboard.audio.masterPath)) {
     const rel = path.relative(PROJECTS_DIR, storyboard.audio.masterPath).replace(/\\/g, '/');
     storyboard.audio.masterUrl = `/static/projects/${rel}`;
   }
   if (storyboard?.audio?.rmsPath && fs.existsSync(storyboard.audio.rmsPath)) {
     const rmsJson = readJsonSafe<any>(storyboard.audio.rmsPath, {});
     storyboard.audio.rmsData = rmsJson.rms || [];
+    storyboard.audio.mouthData = rmsJson.mouth || [];
+  }
+  // 自动挂载 4 档像素对齐口型图与 9 宫格表情图供 Web Player 实时预览
+  if (storyboard?.avatar) {
+    const mouthFiles = ['mouth_0_closed.png', 'mouth_1_slight.png', 'mouth_2_open.png', 'mouth_3_wide.png'];
+    if (mouthFiles.every((f) => fs.existsSync(path.join(VAULT_DIR, 'brand', 'mouth', f)))) {
+      storyboard.avatar.mouthFrames = mouthFiles.map((f) => `/static/brand/mouth/${f}`);
+    }
+    const exprDir = path.join(VAULT_DIR, 'brand', 'expressions');
+    if (fs.existsSync(exprDir)) {
+      const exprs: Record<string, string> = {};
+      for (const f of fs.readdirSync(exprDir)) {
+        if (f.startsWith('ip_expr_') && f.endsWith('.png')) {
+          exprs[f.replace('ip_expr_', '').replace('.png', '')] = `/static/brand/expressions/${f}`;
+        }
+      }
+      if (Object.keys(exprs).length) storyboard.avatar.expressions = exprs;
+    }
   }
   res.json({ ok: true, storyboard, qa });
 });
@@ -467,8 +489,10 @@ app.post('/api/projects/:id/render', async (req, res) => {
       throw new Error(renderRes.stderr || renderRes.stdout);
     }
 
-    // 自动跑 6 项 Auto-QA 质检
+    // 自动跑 8 项 Auto-QA 严丝合缝质检
     const subPath = path.join(projDir, 'audio', 'subtitles.json');
+    const rmsPath = path.join(projDir, 'audio', 'rms_envelope.json');
+    const mouthDir = path.join(VAULT_DIR, 'brand', 'mouth');
     const qaArgs = [
       '--video',
       outPath,
@@ -478,6 +502,8 @@ app.post('/api/projects/:id/render', async (req, res) => {
       path.join(projDir, 'qa-report.json'),
     ];
     if (fs.existsSync(subPath)) qaArgs.push('--subtitles', subPath);
+    if (fs.existsSync(rmsPath)) qaArgs.push('--rms', rmsPath);
+    if (fs.existsSync(mouthDir)) qaArgs.push('--mouth-dir', mouthDir);
     const qaReport = await runPythonJson('packages/qa-gate/qa_gate.py', qaArgs);
 
     res.json({

@@ -48,20 +48,27 @@ const SceneWrapper: React.FC<{
   scene: SceneItem;
   storyboard: StoryboardData;
   rmsSlice: number[];
-}> = ({ scene, storyboard, rmsSlice }) => {
+  mouthSlice: number[];
+}> = ({ scene, storyboard, rmsSlice, mouthSlice }) => {
   const frame = useCurrentFrame();
   const { width, height, durationInFrames } = useVideoConfig();
   const isPortrait = height > width;
   const theme = STUDIO_THEMES[scene.themeOverride || storyboard.theme] || STUDIO_THEMES['obsidian-cyber'];
   const BlockComp = BLOCK_MAP[scene.block] || IP01_HeroTitle;
 
-  // 优雅的进退场过渡
   const fadeOut = interpolate(
     frame,
     [Math.max(0, durationInFrames - 10), durationInFrames],
     [1, 0.25],
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
   );
+
+  // 首尾大景优先使用对应情绪表情或半身立绘
+  const heroAvatarUrl = storyboard.avatar?.enabled
+    ? (scene.emotion && storyboard.avatar.expressions?.[scene.emotion] && scene.block === 'IP16_OutroCTA'
+        ? storyboard.avatar.expressions[scene.emotion]
+        : storyboard.avatar.bustUrl)
+    : undefined;
 
   return (
     <AbsoluteFill>
@@ -93,23 +100,23 @@ const SceneWrapper: React.FC<{
           theme={theme}
           isPortrait={isPortrait}
           rmsSlice={rmsSlice}
-          avatarBustUrl={storyboard.avatar?.enabled ? storyboard.avatar.bustUrl : undefined}
+          avatarBustUrl={heroAvatarUrl}
         />
       </div>
 
-      {/* 角落 3D IP 实时口型联动浮窗（避开本身已是大图展示 IP 的首尾帧） */}
-      {storyboard.avatar?.enabled &&
-        scene.showAvatar !== false &&
-        scene.block !== 'IP01_HeroTitle' &&
-        scene.block !== 'IP16_OutroCTA' && (
-          <AvatarPresenter
-            avatarUrl={storyboard.avatar.avatarUrl || storyboard.avatar.bustUrl}
-            rms={rmsSlice}
-            emotion={scene.emotion || 'explain'}
-            theme={theme}
-            name={storyboard.avatar.name}
-          />
-        )}
+      {/* 角落 3D IP 像素级 4 档严丝合缝对口型浮窗（全片包括开场也可口型同步） */}
+      {storyboard.avatar?.enabled && scene.showAvatar !== false && (
+        <AvatarPresenter
+          avatarUrl={storyboard.avatar.avatarUrl || storyboard.avatar.bustUrl}
+          mouthFrames={storyboard.avatar.mouthFrames}
+          expressions={storyboard.avatar.expressions}
+          rms={rmsSlice}
+          mouth={mouthSlice}
+          emotion={scene.emotion || 'explain'}
+          theme={theme}
+          name={storyboard.avatar.name}
+        />
+      )}
     </AbsoluteFill>
   );
 };
@@ -118,20 +125,20 @@ export const VideoComposition: React.FC<{ storyboard: StoryboardData }> = ({ sto
   const { fps } = useVideoConfig();
   const theme = STUDIO_THEMES[storyboard.theme] || STUDIO_THEMES['obsidian-cyber'];
   const rmsAll = storyboard.audio?.rmsData || [];
+  const mouthAll = storyboard.audio?.mouthData || [];
 
   let cursorFrames = 0;
 
   return (
     <AbsoluteFill style={{ background: theme.bgBase }}>
-      {/* 主音轨 */}
       {storyboard.audio?.masterUrl && <Audio src={storyboard.audio.masterUrl} />}
 
-      {/* 逐镜时间轴编排 */}
       {storyboard.scenes.map((scene, idx) => {
         const startFrame = scene.startSec !== undefined ? Math.round(scene.startSec * fps) : cursorFrames;
         const durationInFrames = Math.max(30, Math.round((scene.durationSec || 4) * fps));
         cursorFrames = startFrame + durationInFrames;
         const rmsSlice = rmsAll.slice(startFrame, startFrame + durationInFrames);
+        const mouthSlice = mouthAll.slice(startFrame, startFrame + durationInFrames);
 
         return (
           <Sequence
@@ -140,12 +147,11 @@ export const VideoComposition: React.FC<{ storyboard: StoryboardData }> = ({ sto
             durationInFrames={durationInFrames}
             name={`${scene.block} - ${scene.title}`}
           >
-            <SceneWrapper scene={scene} storyboard={storyboard} rmsSlice={rmsSlice} />
+            <SceneWrapper scene={scene} storyboard={storyboard} rmsSlice={rmsSlice} mouthSlice={mouthSlice} />
           </Sequence>
         );
       })}
 
-      {/* 顶层动态高亮字幕 */}
       <DynamicCaptions
         subtitles={storyboard.subtitles || []}
         theme={theme}

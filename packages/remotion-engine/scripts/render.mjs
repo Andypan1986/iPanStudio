@@ -169,10 +169,11 @@ async function main() {
       if (args.aspect) sb.aspect = args.aspect;
       if (args.fps) sb.fps = parseInt(args.fps, 10);
 
-      // 加载真实 RMS 包络数据用于 60fps 口型联动
+      // 加载真实 60fps RMS 与 4 档嘴型数组用于严丝合缝口型联动
       if (sb.audio?.rmsPath && fs.existsSync(sb.audio.rmsPath)) {
         const rmsJson = JSON.parse(fs.readFileSync(sb.audio.rmsPath, 'utf-8'));
         sb.audio.rmsData = rmsJson.rms || [];
+        sb.audio.mouthData = rmsJson.mouth || [];
       }
       if (sb.audio?.masterPath && fs.existsSync(sb.audio.masterPath)) {
         sb.audio.masterUrl = rewriteAssetUrl(sb.audio.masterPath, baseUrl);
@@ -183,6 +184,25 @@ async function main() {
         sb.avatar.bustUrl = rewriteAssetUrl(sb.avatar.bustUrl || '/brand/ip_bust.png', baseUrl);
         sb.avatar.avatarUrl = rewriteAssetUrl(sb.avatar.avatarUrl || '/brand/ip_avatar.png', baseUrl);
         if (sb.avatar.fullUrl) sb.avatar.fullUrl = rewriteAssetUrl(sb.avatar.fullUrl, baseUrl);
+        // 自动挂载 4 档像素对齐口型图与 9 宫格表情图
+        const mouthDir = path.join(REPO_ROOT, 'vault', 'brand', 'mouth');
+        const defaultMouth = ['mouth_0_closed.png', 'mouth_1_slight.png', 'mouth_2_open.png', 'mouth_3_wide.png'];
+        if (defaultMouth.every((f) => fs.existsSync(path.join(mouthDir, f)))) {
+          sb.avatar.mouthFrames = defaultMouth.map((f) => rewriteAssetUrl(`/brand/mouth/${f}`, baseUrl));
+        } else if (sb.avatar.mouthFrames) {
+          sb.avatar.mouthFrames = sb.avatar.mouthFrames.map((u) => rewriteAssetUrl(u, baseUrl));
+        }
+        const exprDir = path.join(REPO_ROOT, 'vault', 'brand', 'expressions');
+        if (fs.existsSync(exprDir)) {
+          const exprMap = {};
+          for (const f of fs.readdirSync(exprDir)) {
+            if (f.startsWith('ip_expr_') && f.endsWith('.png')) {
+              const key = f.replace('ip_expr_', '').replace('.png', '');
+              exprMap[key] = rewriteAssetUrl(`/brand/expressions/${f}`, baseUrl);
+            }
+          }
+          if (Object.keys(exprMap).length) sb.avatar.expressions = exprMap;
+        }
       }
       for (const s of sb.scenes || []) {
         if (s.mediaUrl) s.mediaUrl = rewriteAssetUrl(s.mediaUrl, baseUrl);

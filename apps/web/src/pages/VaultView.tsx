@@ -84,36 +84,66 @@ export const VaultView: React.FC<{ onNotify: (msg: string) => void }> = ({ onNot
       )}
 
       {tab === 'assets' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-4">
-            <div className="text-sm font-bold text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-sky-400" /> 已锚定 3D 卡通博主 IP（透明底零白边）
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-slate-900/90 border border-white/10 p-3 flex flex-col items-center">
-                <img src="/static/brand/ip_bust.png" alt="半身立绘" className="h-44 object-contain" />
-                <span className="text-[11px] text-slate-400 mt-2">半身破框立绘 (封面/首尾帧)</span>
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-4">
+              <div className="text-sm font-bold text-white flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-sky-400" /> 3D 卡通博主 IP & 4 档严丝合缝口型资产
               </div>
-              <div className="rounded-xl bg-slate-900/90 border border-white/10 p-3 flex flex-col items-center justify-center">
-                <img src="/static/brand/ip_avatar.png" alt="口播头像" className="w-32 h-32 rounded-full object-cover border-2 border-sky-400" />
-                <span className="text-[11px] text-slate-400 mt-3">RMS 口型联动头像</span>
-              </div>
-            </div>
-            <div className="text-xs text-slate-400">已固化 {Object.keys(STUDIO_THEMES).length} 套视觉品牌色板</div>
-          </div>
-
-          <div className="lg:col-span-7 glass-panel rounded-2xl p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="text-sm font-bold text-white">已自动挂载本地曲库 ({vault?.bgmDir})</div>
-              <span className="text-xs font-mono text-emerald-400">{vault?.bgmCount || 0} 首可用 BGM</span>
-            </div>
-            <div className="space-y-1.5 max-h-[320px] overflow-y-auto">
-              {(vault?.bgmSample || []).map((b: any, i: number) => (
-                <div key={i} className="px-3 py-2 rounded-lg bg-slate-900/70 text-xs text-slate-300 flex items-center gap-2">
-                  <Music className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                  <span className="truncate">{b.name}</span>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-slate-900/90 border border-white/10 p-3 flex flex-col items-center">
+                  <img src="/static/brand/ip_bust.png" alt="半身立绘" className="h-40 object-contain" />
+                  <span className="text-[11px] text-slate-400 mt-2">半身破框立绘</span>
                 </div>
-              ))}
+                <div className="rounded-xl bg-slate-900/90 border border-white/10 p-3 flex flex-col items-center justify-center">
+                  <img src="/static/brand/03_九宫格表情图.jpg" alt="九宫格表情" className="h-40 rounded-lg object-cover" />
+                  <span className="text-[11px] text-slate-400 mt-2">3×3 九宫格表情图</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {[
+                  { file: 'mouth_0_closed.png', label: '0 闭嘴' },
+                  { file: 'mouth_1_slight.png', label: '1 微张' },
+                  { file: 'mouth_2_open.png', label: '2 说话' },
+                  { file: 'mouth_3_wide.png', label: '3 大张' },
+                ].map((m) => (
+                  <div key={m.file} className="rounded-xl bg-slate-950/90 border border-sky-400/20 p-2 flex flex-col items-center">
+                    <img src={`/static/brand/mouth/${m.file}`} alt={m.label} className="w-16 h-16 object-contain" />
+                    <span className="text-[10px] font-mono text-sky-300 mt-1">{m.label}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="text-xs text-slate-400">
+                已固化 {Object.keys(STUDIO_THEMES).length} 套品牌色板 · 全部口型/表情均已亚像素对齐至 512×512
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 glass-panel rounded-2xl p-5 space-y-4">
+              <div className="space-y-2">
+                <div className="text-sm font-bold text-white">3D 人物四视图设定稿 (Turnaround Sheet)</div>
+                <div className="rounded-xl bg-slate-950/90 border border-white/10 p-2 flex items-center justify-center min-h-[160px]">
+                  <img
+                    src="/static/brand/02_人物四视图.png"
+                    alt="人物四视图"
+                    className="max-h-56 rounded-lg object-contain"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none';
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                <div className="text-sm font-bold text-white">已自动挂载本地曲库 ({vault?.bgmDir})</div>
+                <span className="text-xs font-mono text-emerald-400">{vault?.bgmCount || 0} 首可用 BGM</span>
+              </div>
+              <div className="space-y-1.5 max-h-[180px] overflow-y-auto">
+                {(vault?.bgmSample || []).map((b: any, i: number) => (
+                  <div key={i} className="px-3 py-2 rounded-lg bg-slate-900/70 text-xs text-slate-300 flex items-center gap-2">
+                    <Music className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                    <span className="truncate">{b.name}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>

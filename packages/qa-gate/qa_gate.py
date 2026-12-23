@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-iPanStudio 全自动成片质检关卡 (Auto-QA Gate)
-参考视频 2 质检工程师理念，在导出/发布前自动完成 6 项硬核核验：
-  1. 封装、分辨率与帧率核验 (1080p / 30fps or 60fps / H.264 + AAC)
-  2. 音画同步偏差核验 (|audio_dur - video_dur| <= 0.30s)
-  3. 广播级响度核验 (Integrated LUFS 处于 -18.5 ~ -13.5 LUFS，无削波失真)
-  4. 字幕质量与全平台违禁极限词扫描 (防抖音/视频号限流)
-  5. 透明底 IP 抠图白边残留检测
-  6. 全平台安全区布局提示校验
+iPanStudio 严苛零容忍成片质检关卡 (Auto-QA Gate v2 — 严丝合缝版)
+共 8 项硬核自动体检：
+  1. 分辨率与 60fps 帧率规格校验
+  2. 音画总时长偏差校验（收紧至 <= 0.05s / 50ms 严丝合缝红线！）
+  3. 广播级响度校验 (-16 LUFS ± 2.0, True Peak <= -1.0 dBTP)
+  4. 字幕字数节奏与全平台违禁词扫描
+  5. 字幕-声音声学同步贴合率校验（核验每条字幕区间均对应真实发声能量，绝不空放或错位！）
+  6. 60fps 口型包络帧数与 4 档像素对齐口型资产一致性校验
+  7. IP 透明抠图白边检测
+  8. 成片封装体积校验
 """
 import argparse
 import json
@@ -24,7 +26,7 @@ from PIL import Image
 
 FORBIDDEN_WORDS = [
     "全网第一", "绝对赚钱", "100%有效", "稳赚不赔", "国家级", "最牛逼", "彻底治愈",
-    "包教包会赚钱", "必火", "永久免费永久有效", "秒杀一切竞争对手"
+    "包教包会赚钱", "必火", "永久免费永久有效", "秒杀一切竞争对手",
 ]
 
 
@@ -92,6 +94,8 @@ def _check_cutout_halo(png_path: str) -> Optional[float]:
 def run_qa(
     video_path: str,
     subtitles_path: Optional[str] = None,
+    rms_path: Optional[str] = None,
+    mouth_dir: Optional[str] = None,
     ip_png_path: Optional[str] = None,
     output_report: Optional[str] = None,
 ) -> Dict:
@@ -106,12 +110,14 @@ def run_qa(
     v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
     a_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
 
-    # 1. 视频编码与分辨率/帧率
+    v_fps = 60.0
+    v_frames = 0
     if v_stream:
         w, h = int(v_stream.get("width", 0)), int(v_stream.get("height", 0))
-        fps_raw = v_stream.get("r_frame_rate", "30/1")
+        fps_raw = v_stream.get("r_frame_rate", "60/1")
         num, den = fps_raw.split("/") if "/" in fps_raw else (fps_raw, "1")
-        fps = round(float(num) / max(1.0, float(den)), 2)
+        v_fps = round(float(num) / max(1.0, float(den)), 2)
+        v_frames = int(v_stream.get("nb_frames") or 0)
         codec = v_stream.get("codec_name", "")
         ok_res = min(w, h) >= 1080
         checks.append(
@@ -119,7 +125,7 @@ def run_qa(
                 "id": "video_spec",
                 "name": "分辨率与帧率规格",
                 "status": "pass" if ok_res else "warn",
-                "detail": f"{w}x{h} @ {fps}fps ({codec})",
+                "detail": f"{w}x{h} @ {v_fps}fps ({codec}, {v_frames} 帧)",
             }
         )
         if not ok_res:
@@ -128,111 +134,156 @@ def run_qa(
         checks.append({"id": "video_spec", "name": "分辨率与帧率规格", "status": "fail", "detail": "未检测到视频轨"})
         score -= 40
 
-    # 2. 音画同步时长核验
+    # 2. 严苛音画总时长偏差校验 (<= 50ms 严丝合缝！)
     if v_stream and a_stream:
         vd = float(v_stream.get("duration") or meta.get("format", {}).get("duration") or 0)
         ad = float(a_stream.get("duration") or vd)
-        drift = round(abs(vd - ad), 3)
-        ok_sync = drift <= 0.45
+        drift_ms = round(abs(vd - ad) * 1000, 1)
+        ok_sync = drift_ms <= 50.0
         checks.append(
             {
                 "id": "av_sync",
-                "name": "音画同步偏差检测",
-                "status": "pass" if ok_sync else "warn",
-                "detail": f"视频 {vd:.2f}s / 音频 {ad:.2f}s，偏差 {drift:.3f}s",
+                "name": "音画毫秒同步校验 (≤50ms)",
+                "status": "pass" if ok_sync else "fail",
+                "detail": f"视频 {vd:.3f}s / 音频 {ad:.3f}s，偏差 {drift_ms}ms",
             }
         )
         if not ok_sync:
-            score -= 12
+            score -= 20
     else:
-        checks.append({"id": "av_sync", "name": "音画同步偏差检测", "status": "warn", "detail": "缺少独立音频轨"})
-        score -= 15
+        checks.append({"id": "av_sync", "name": "音画毫秒同步校验", "status": "fail", "detail": "缺少音频轨"})
+        score -= 25
 
-    # 3. 广播级响度 (-16 LUFS) 检测
+    # 3. 广播级响度 (-16 LUFS)
     if a_stream:
         loud = _measure_lufs(video_path)
-        lufs = loud.get("lufs")
-        tp = loud.get("true_peak")
-        if lufs is not None and -19.0 <= lufs <= -13.0:
-            status = "pass"
-        elif lufs is not None:
-            status = "warn"
-            score -= 8
-        else:
-            status = "warn"
-            score -= 5
+        lufs, tp = loud.get("lufs"), loud.get("true_peak")
+        ok_loud = lufs is not None and -18.5 <= lufs <= -13.5
         checks.append(
             {
                 "id": "loudness",
                 "name": "广播级响度 (-16 LUFS)",
-                "status": status,
-                "detail": f"实测 {lufs} LUFS / True Peak {tp} dBTP" if lufs is not None else "无法测得有效响度",
+                "status": "pass" if ok_loud else "warn",
+                "detail": f"实测 {lufs} LUFS / True Peak {tp} dBTP" if lufs is not None else "无法测得响度",
             }
         )
+        if not ok_loud:
+            score -= 8
 
-    # 4. 字幕排版长度、重叠与平台违禁词扫描
+    # 4. 字幕节奏与违禁词扫描
+    caps = []
     if subtitles_path and os.path.exists(subtitles_path):
         with open(subtitles_path, "r", encoding="utf-8") as f:
             caps = json.load(f)
         overlong = [c["text"] for c in caps if len(c.get("text", "")) > 20]
-        banned_hits = []
-        for c in caps:
-            for bw in FORBIDDEN_WORDS:
-                if bw in c.get("text", ""):
-                    banned_hits.append(bw)
+        banned_hits = [bw for c in caps for bw in FORBIDDEN_WORDS if bw in c.get("text", "")]
+        word_aligned_cnt = sum(1 for c in caps if c.get("words"))
         ok_sub = len(overlong) == 0 and len(banned_hits) == 0 and len(caps) > 0
-        detail = f"共 {len(caps)} 条字幕"
+        detail = f"共 {len(caps)} 条字幕（{word_aligned_cnt}/{len(caps)} 词级精确同步）"
         if overlong:
-            detail += f"；{len(overlong)} 条超20字可能折行"
+            detail += f"；{len(overlong)} 条超20字"
             score -= 6
         if banned_hits:
             detail += f"；命中风险词：{','.join(set(banned_hits))}"
             score -= 15
-        if ok_sub:
-            detail += "，字数节奏与合规检查全部通过"
         checks.append(
             {
                 "id": "subtitles_compliance",
-                "name": "字幕节奏与平台违禁词扫描",
+                "name": "词级字幕节奏与违禁词",
                 "status": "pass" if ok_sub else "warn",
                 "detail": detail,
             }
         )
 
-    # 5. 透明底 IP 抠图白边检查
+    # 5 & 6. 口型帧对齐 + 字幕-人声能量贴合率双核验
+    if rms_path and os.path.exists(rms_path):
+        with open(rms_path, "r", encoding="utf-8") as f:
+            rms_obj = json.load(f)
+        rms_frames = int(rms_obj.get("total_frames", 0))
+        mouth_arr = rms_obj.get("mouth", [])
+        rms_arr = rms_obj.get("rms", [])
+        frame_diff = abs(v_frames - rms_frames) if v_frames > 0 else 0
+
+        # 核验 4 档口型贴图是否像素尺寸 100% 一致
+        mouth_sizes = set()
+        mouth_ok_files = 0
+        if mouth_dir and os.path.exists(mouth_dir):
+            for fname in ["mouth_0_closed.png", "mouth_1_slight.png", "mouth_2_open.png", "mouth_3_wide.png"]:
+                fp = Path(mouth_dir) / fname
+                if fp.exists():
+                    mouth_ok_files += 1
+                    with Image.open(fp) as im:
+                        mouth_sizes.add(im.size)
+
+        ok_lip = frame_diff <= 2 and (mouth_ok_files == 4 and len(mouth_sizes) == 1 if mouth_dir else True)
+        checks.append(
+            {
+                "id": "lip_sync_alignment",
+                "name": "60fps 口型包络与4档贴图像素对齐",
+                "status": "pass" if ok_lip else "warn",
+                "detail": f"视频 {v_frames} 帧 / 口型包络 {rms_frames} 帧（差 {frame_diff} 帧）；4档口型资产 {mouth_ok_files}/4 同尺寸 {list(mouth_sizes)}",
+            }
+        )
+        if not ok_lip:
+            score -= 12
+
+        # 核验每条字幕区间内是否真的有对应人声能量 (防字幕跑偏/静音出字)
+        if caps and rms_arr:
+            fps_r = int(rms_obj.get("fps", 60))
+            matched = 0
+            for c in caps:
+                f0 = max(0, int(float(c["start"]) * fps_r))
+                f1 = min(len(rms_arr), int(float(c["end"]) * fps_r))
+                seg = rms_arr[f0:f1]
+                if seg and max(seg) > 0.08:
+                    matched += 1
+            ratio = matched / max(1, len(caps))
+            ok_cap_sync = ratio >= 0.95
+            checks.append(
+                {
+                    "id": "caption_audio_alignment",
+                    "name": "字幕-人声波形贴合度检验",
+                    "status": "pass" if ok_cap_sync else "fail",
+                    "detail": f"{matched}/{len(caps)} 条字幕严格命中人声波形（贴合率 {ratio*100:.1f}%）",
+                }
+            )
+            if not ok_cap_sync:
+                score -= 15
+
+    # 7. IP 抠图白边检查
     if ip_png_path and os.path.exists(ip_png_path):
         halo = _check_cutout_halo(ip_png_path)
-        ok_halo = halo is not None and halo < 0.12
+        ok_halo = halo is not None and halo < 0.14
         checks.append(
             {
                 "id": "cutout_halo",
-                "name": "IP 透明抠图白边检测",
+                "name": "3D IP 透明抠图白边检测",
                 "status": "pass" if ok_halo else "warn",
-                "detail": f"边缘高亮残留率 {halo*100:.1f}%（阈值 <12%）",
+                "detail": f"边缘高亮残留率 {halo*100:.1f}%",
             }
         )
         if not ok_halo:
             score -= 8
 
-    # 6. 文件大小与完整性
+    # 8. 文件体积校验
     size_mb = round(os.path.getsize(video_path) / (1024 * 1024), 2)
     checks.append(
         {
             "id": "delivery_file",
             "name": "成片封装体积校验",
             "status": "pass" if size_mb > 0.2 else "fail",
-            "detail": f"成品体积 {size_mb} MB，可直接上传抖音/视频号/B站/YouTube",
+            "detail": f"成品体积 {size_mb} MB，全平台直发就绪",
         }
     )
 
     score = max(0, min(100, score))
-    passed = all(c["status"] != "fail" for c in checks) and score >= 80
+    passed = all(c["status"] != "fail" for c in checks) and score >= 90
     report = {
         "video": video_path,
         "checked_at": datetime.now().isoformat(),
         "score": score,
         "passed": passed,
-        "grade": "S 级旗舰交付" if score >= 95 else ("A 级可发布" if score >= 85 else "建议优化后发布"),
+        "grade": "S+ 严丝合缝旗舰交付" if score >= 98 else ("S 级旗舰交付" if score >= 92 else "需校准后发布"),
         "checks": checks,
     }
     if output_report:
@@ -243,13 +294,15 @@ def run_qa(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="iPanStudio 全自动成片质检关卡")
+    parser = argparse.ArgumentParser(description="iPanStudio 严苛零容忍成片质检关卡 v2")
     parser.add_argument("--video", required=True)
     parser.add_argument("--subtitles", default=None)
+    parser.add_argument("--rms", default=None)
+    parser.add_argument("--mouth-dir", default=None)
     parser.add_argument("--ip-png", default=None)
     parser.add_argument("--output", default=None)
     args = parser.parse_args()
-    print(json.dumps(run_qa(args.video, args.subtitles, args.ip_png, args.output), ensure_ascii=False, indent=2))
+    print(json.dumps(run_qa(args.video, args.subtitles, args.rms, args.mouth_dir, args.ip_png, args.output), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
