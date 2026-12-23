@@ -219,6 +219,8 @@ async function main() {
       for (const s of sb.scenes || []) {
         if (s.mediaUrl) s.mediaUrl = rewriteAssetUrl(s.mediaUrl, baseUrl);
       }
+      // 挂载本地 SFX 音效库供离线 60fps 渲染精准混入转场与踩点音效
+      sb.sfxBaseUrl = `${baseUrl}/vault/assets/sfx`;
 
       const comp = await selectComposition({
         serveUrl,

@@ -26,7 +26,38 @@ export type MotionBlockId =
   | 'IP13_ChartBars'
   | 'IP14_ChecklistQA'
   | 'IP15_SplitShowcase'
-  | 'IP16_OutroCTA';
+  | 'IP16_OutroCTA'
+  | 'IP17_KineticType'
+  | 'IP18_BrowserShowcase'
+  | 'IP19_ChatBubbleAI'
+  | 'IP20_TimelineMilestone'
+  | 'IP21_SocialProofWall'
+  | 'IP22_FullBleedBroll';
+
+export type TransitionId =
+  | 'none'
+  | 'smooth-slide'
+  | 'zoom-burst'
+  | 'wipe-glass'
+  | 'cross-blur'
+  | 'flip-card'
+  | 'flash-cut';
+
+export type SfxId =
+  | 'auto'
+  | 'none'
+  | 'whoosh_fast'
+  | 'whoosh_soft'
+  | 'pop_bubble'
+  | 'ding_chime'
+  | 'shutter_snap'
+  | 'glitch_hit'
+  | 'riser_whoosh'
+  | 'bass_drop'
+  | 'type_click'
+  | 'success_chord';
+
+export type CaptionStyleId = 'pill' | 'bold-stroke' | 'tiktok-bounce' | 'bilingual-cinema' | 'cinematic';
 
 export type CoverTemplateId =
   | 'C01_ImpactBold'
@@ -57,6 +88,9 @@ export interface SceneItem {
   durationSec: number;
   themeOverride?: ThemeId;
   emotion?: AvatarEmotion;
+  transition?: TransitionId;
+  sfx?: SfxId;
+  sfxVolume?: number;
   bullets?: string[];
   metrics?: Array<{ label: string; value: string; delta?: string; highlight?: boolean }>;
   compare?: {
@@ -67,6 +101,7 @@ export interface SceneItem {
     rightTag?: string;
     rightPoints: string[];
   };
+  chatMessages?: Array<{ role: 'user' | 'ai'; text: string }>;
   codeLines?: string[];
   mediaUrl?: string;
   mediaType?: 'image' | 'video';
@@ -82,6 +117,7 @@ export interface SubtitleWord {
 
 export interface SubtitleItem {
   text: string;
+  secondaryText?: string;
   start: number;
   end: number;
   keywords?: string[];
@@ -114,7 +150,10 @@ export interface StoryboardData {
   fps: number;
   totalDurationSec: number;
   showSafeZone?: boolean;
-  captionStyle?: 'pill' | 'cinematic' | 'bold-stroke';
+  captionStyle?: CaptionStyleId;
+  defaultTransition?: TransitionId;
+  autoSfx?: boolean;
+  sfxBaseUrl?: string;
   avatar?: {
     enabled: boolean;
     bustUrl: string;
@@ -179,6 +218,7 @@ export interface BlockMeta {
   name: string;
   category: string;
   description: string;
+  isPro?: boolean;
 }
 
 export const MOTION_BLOCK_CATALOG: BlockMeta[] = [
@@ -198,4 +238,130 @@ export const MOTION_BLOCK_CATALOG: BlockMeta[] = [
   { id: 'IP14_ChecklistQA', code: 'IP14', name: '全自动质检盖章清单', category: '质检验收', description: '逐项检测打勾 + 结尾震撼弹出「验收通过 PASSED」印章' },
   { id: 'IP15_SplitShowcase', code: 'IP15', name: '人景一体双层展台', category: '素材展示', description: 'A-Roll 图片/实景大屏 + B-Roll 精致解说卡片联动' },
   { id: 'IP16_OutroCTA', code: 'IP16', name: '爆款三连引导结尾卡', category: '转化互动', description: '脉冲点赞收藏引导 + 下期预告 + 3D IP 微笑出镜' },
+  { id: 'IP17_KineticType', code: 'IP17', name: '动能大字排版暴击', category: '爆款新积木', description: '源自 Remotion Scenes：逐词弹性砸字 + 斜切荧光块暴击开场', isPro: true },
+  { id: 'IP18_BrowserShowcase', code: 'IP18', name: 'macOS 3D真机浏览器框', category: '爆款新积木', description: '源自 Video Shotcraft：3D透视玻璃浏览器框展示录屏/网站 + 光标聚光灯', isPro: true },
+  { id: 'IP19_ChatBubbleAI', code: 'IP19', name: 'AI 对话气泡实演', category: '爆款新积木', description: '拟真 AI 问答流式弹出 + 光标闪烁，极适合教程与提示词演示', isPro: true },
+  { id: 'IP20_TimelineMilestone', code: 'IP20', name: '发光演进时间轴', category: '爆款新积木', description: '渐变激光进度线逐节点点亮，梳理发展史与实操步骤', isPro: true },
+  { id: 'IP21_SocialProofWall', code: 'IP21', name: '爆款评论与战绩墙', category: '爆款新积木', description: '多张高赞评论/数据卡片斜角悬浮入场，拉满信任背书', isPro: true },
+  { id: 'IP22_FullBleedBroll', code: 'IP22', name: '电影 B-Roll 慢推运镜', category: '爆款新积木', description: '源自 MoneyPrinterTurbo：全屏高清配图/视频 Ken Burns 慢推 + 电影暗角大字', isPro: true },
+];
+
+export const TRANSITION_PRESETS: Array<{ id: TransitionId; name: string; desc: string }> = [
+  { id: 'smooth-slide', name: '丝滑推拉 Slide', desc: '苹果发布会级柔和横向滑入 + 阻尼减速' },
+  { id: 'zoom-burst', name: '冲焦推进 Zoom', desc: '镜头纵深加速推进 + 微焦聚拢，节奏感极强' },
+  { id: 'wipe-glass', name: '玻璃光带擦除 Wipe', desc: '斜角激光幕布扫屏切镜，科技大片质感' },
+  { id: 'cross-blur', name: '景深柔化叠化 Blur', desc: '高级电影虚焦到实焦过渡，舒缓不晃眼' },
+  { id: 'flip-card', name: '3D 翻转卡片 Flip', desc: '立体透视微翻转入场，适合干货与对比切镜' },
+  { id: 'flash-cut', name: '高能闪切 Flash', desc: '极短高光闪帧 + 干脆切镜，适合情绪爆点' },
+  { id: 'none', name: '经典淡入切镜', desc: '简洁纯净渐入，不叠加额外转场位移' },
+];
+
+export const SFX_CATALOG: Array<{ id: SfxId; name: string; category: string }> = [
+  { id: 'auto', name: '✨ 智能自动踩点 SFX', category: '推荐' },
+  { id: 'none', name: '静音（无转场音效）', category: '关闭' },
+  { id: 'whoosh_fast', name: '疾风转场 Whoosh', category: '转场' },
+  { id: 'whoosh_soft', name: '丝滑空气过渡', category: '转场' },
+  { id: 'pop_bubble', name: '气泡弹出 Pop', category: '提示' },
+  { id: 'ding_chime', name: '重点高亮 Ding', category: '强调' },
+  { id: 'shutter_snap', name: '相机快门 Snap', category: '转场' },
+  { id: 'glitch_hit', name: '赛博脉冲 Glitch', category: '科技' },
+  { id: 'riser_whoosh', name: '悬念抬升 Riser', category: '情绪' },
+  { id: 'bass_drop', name: '电影重低音 Drop', category: '爆点' },
+  { id: 'type_click', name: '机械键盘敲击', category: '实操' },
+  { id: 'success_chord', name: '达成和弦 Chime', category: '收尾' },
+];
+
+export interface SceneTemplatePreset {
+  id: string;
+  name: string;
+  badge: string;
+  description: string;
+  aspect: AspectRatioKey;
+  theme: ThemeId;
+  captionStyle: CaptionStyleId;
+  defaultTransition: TransitionId;
+  autoSfx: boolean;
+  sampleTopic: string;
+  featuredBlocks: MotionBlockId[];
+}
+
+export const SCENE_TEMPLATES: SceneTemplatePreset[] = [
+  {
+    id: 'ai-tool-review',
+    name: 'AI 神器硬核测评',
+    badge: '最火爆款',
+    description: '深邃赛博风 + 弹跳卡拉OK字幕 + 冲焦转场 + 3D浏览器实操框',
+    aspect: '9:16',
+    theme: 'obsidian-cyber',
+    captionStyle: 'tiktok-bounce',
+    defaultTransition: 'zoom-burst',
+    autoSfx: true,
+    sampleTopic: '免费开源！扔一段口播一键出60fps爆款视频的AI工作台实测',
+    featuredBlocks: ['IP17_KineticType', 'IP18_BrowserShowcase', 'IP04_CompareDeck', 'IP16_OutroCTA'],
+  },
+  {
+    id: 'knowledge-card',
+    name: '苹果风干货知识卡',
+    badge: '小红书高赞',
+    description: '轻盈社论浅色 + 磨砂胶囊字幕 + 丝滑推拉 + 发光时间轴',
+    aspect: '9:16',
+    theme: 'mist-editorial',
+    captionStyle: 'pill',
+    defaultTransition: 'smooth-slide',
+    autoSfx: true,
+    sampleTopic: '普通人用AI做自媒体的3个底层逻辑，第2个90%的人都做错了',
+    featuredBlocks: ['IP01_HeroTitle', 'IP07_StepCards', 'IP20_TimelineMilestone', 'IP11_PaperNote'],
+  },
+  {
+    id: 'hot-commentary',
+    name: '热点评述 · 观点暴击',
+    badge: '高完播率',
+    description: '高反差暗红撞色 + 粗描边大字 + 高能闪切 + 重低音踩点',
+    aspect: '9:16',
+    theme: 'crimson-viral',
+    captionStyle: 'bold-stroke',
+    defaultTransition: 'flash-cut',
+    autoSfx: true,
+    sampleTopic: '别再花冤枉钱买AI剪辑会员了！这套开源方案把门槛打穿了',
+    featuredBlocks: ['IP17_KineticType', 'IP02_MythStrike', 'IP12_QuoteImpact', 'IP21_SocialProofWall'],
+  },
+  {
+    id: 'product-launch',
+    name: '软件录屏 · 电影级发布',
+    badge: 'B站/YouTube',
+    description: '16:9 横屏 + 电影双语底栏 + 玻璃光带擦除 + macOS真机框',
+    aspect: '16:9',
+    theme: 'blueprint-lab',
+    captionStyle: 'bilingual-cinema',
+    defaultTransition: 'wipe-glass',
+    autoSfx: true,
+    sampleTopic: '从零搭建全自动 AI 视频剪辑工作台：架构拆解与 60fps 实战演示',
+    featuredBlocks: ['IP18_BrowserShowcase', 'IP03_FlowPipeline', 'IP09_CodeTerminal', 'IP14_ChecklistQA'],
+  },
+  {
+    id: 'ai-prompt-tutorial',
+    name: 'AI 对话实操教学',
+    badge: '收藏翻倍',
+    description: '极客翡翠矩阵 + 弹跳字幕 + AI对话气泡实演 + 3D翻卡',
+    aspect: '9:16',
+    theme: 'emerald-matrix',
+    captionStyle: 'tiktok-bounce',
+    defaultTransition: 'flip-card',
+    autoSfx: true,
+    sampleTopic: '一句提示词让 AI 帮你自动写分镜、配字幕、做 60fps 动效全实操',
+    featuredBlocks: ['IP19_ChatBubbleAI', 'IP10_ScreenFocus', 'IP06_KpiMetrics', 'IP16_OutroCTA'],
+  },
+  {
+    id: 'cinematic-broll',
+    name: '电影感 B-Roll 叙事',
+    badge: '质感天花板',
+    description: '黑金质感 + 景深柔化叠化 + 电影双语字幕 + 全屏慢推运镜',
+    aspect: '16:9',
+    theme: 'gold-noir',
+    captionStyle: 'bilingual-cinema',
+    defaultTransition: 'cross-blur',
+    autoSfx: true,
+    sampleTopic: '为什么2026年顶级个人创作者都在用代码驱动视频工业化？',
+    featuredBlocks: ['IP22_FullBleedBroll', 'IP12_QuoteImpact', 'IP20_TimelineMilestone', 'IP16_OutroCTA'],
+  },
 ];

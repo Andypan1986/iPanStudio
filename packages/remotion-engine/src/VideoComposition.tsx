@@ -1,6 +1,6 @@
 import React from 'react';
-import { AbsoluteFill, Audio, Sequence, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
-import { MotionBlockId, SceneItem, StoryboardData } from './types/storyboard';
+import { AbsoluteFill, Audio, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { MotionBlockId, SceneItem, SfxId, StoryboardData, TransitionId } from './types/storyboard';
 import { STUDIO_THEMES } from './themes/presets';
 import { AvatarPresenter, BrandChrome, DynamicCaptions } from './components/Overlays';
 import {
@@ -24,6 +24,14 @@ import {
   IP15_SplitShowcase,
   IP16_OutroCTA,
 } from './blocks/ExtendedBlocks';
+import {
+  IP17_KineticType,
+  IP18_BrowserShowcase,
+  IP19_ChatBubbleAI,
+  IP20_TimelineMilestone,
+  IP21_SocialProofWall,
+  IP22_FullBleedBroll,
+} from './blocks/ProBlocks';
 
 const BLOCK_MAP: Record<MotionBlockId, React.FC<BlockProps>> = {
   IP01_HeroTitle,
@@ -42,25 +50,95 @@ const BLOCK_MAP: Record<MotionBlockId, React.FC<BlockProps>> = {
   IP14_ChecklistQA,
   IP15_SplitShowcase,
   IP16_OutroCTA,
+  IP17_KineticType,
+  IP18_BrowserShowcase,
+  IP19_ChatBubbleAI,
+  IP20_TimelineMilestone,
+  IP21_SocialProofWall,
+  IP22_FullBleedBroll,
 };
+
+/** 借鉴 Video Shotcraft：按动效积木与转场类型智能匹配最佳零版权 SFX */
+function resolveAutoSfx(scene: SceneItem, idx: number, transition: TransitionId): Exclude<SfxId, 'auto' | 'none'> {
+  if (idx === 0) return 'bass_drop';
+  if (scene.block === 'IP12_QuoteImpact' || scene.block === 'IP17_KineticType') return 'bass_drop';
+  if (scene.block === 'IP02_MythStrike' || scene.block === 'IP09_CodeTerminal') return 'glitch_hit';
+  if (scene.block === 'IP06_KpiMetrics' || scene.block === 'IP13_ChartBars' || scene.block === 'IP21_SocialProofWall') return 'ding_chime';
+  if (scene.block === 'IP14_ChecklistQA' || scene.block === 'IP16_OutroCTA') return 'success_chord';
+  if (scene.block === 'IP19_ChatBubbleAI' || scene.block === 'IP07_StepCards') return 'pop_bubble';
+  if (transition === 'flash-cut' || scene.block === 'IP10_ScreenFocus' || scene.block === 'IP18_BrowserShowcase') return 'shutter_snap';
+  if (transition === 'cross-blur' || scene.block === 'IP11_PaperNote' || scene.block === 'IP22_FullBleedBroll') return 'whoosh_soft';
+  return 'whoosh_fast';
+}
 
 const SceneWrapper: React.FC<{
   scene: SceneItem;
+  sceneIdx: number;
   storyboard: StoryboardData;
   rmsSlice: number[];
   mouthSlice: number[];
   mouthOpenSlice: number[];
   prosodySlice: number[];
-}> = ({ scene, storyboard, rmsSlice, mouthSlice, mouthOpenSlice, prosodySlice }) => {
+}> = ({ scene, sceneIdx, storyboard, rmsSlice, mouthSlice, mouthOpenSlice, prosodySlice }) => {
   const frame = useCurrentFrame();
-  const { width, height, durationInFrames } = useVideoConfig();
+  const { width, height, durationInFrames, fps } = useVideoConfig();
   const isPortrait = height > width;
   const theme = STUDIO_THEMES[scene.themeOverride || storyboard.theme] || STUDIO_THEMES['obsidian-cyber'];
   const BlockComp = BLOCK_MAP[scene.block] || IP01_HeroTitle;
 
+  const transition: TransitionId = scene.transition || storyboard.defaultTransition || 'smooth-slide';
+  const transProgress = spring({
+    frame,
+    fps,
+    config:
+      transition === 'flash-cut'
+        ? { damping: 24, stiffness: 280, mass: 0.45 }
+        : transition === 'zoom-burst'
+          ? { damping: 18, stiffness: 190, mass: 0.7 }
+          : { damping: 22, stiffness: 145, mass: 0.85 },
+  });
+
+  // 计算 6 大电影转场入场样式（首镜温柔入场，后续镜头执行选定转场）
+  let stageTransform = '';
+  let stageFilter = 'none';
+  let stageClip: string | undefined;
+  let flashOverlayOpacity = 0;
+
+  if (sceneIdx > 0 || transition === 'zoom-burst') {
+    switch (transition) {
+      case 'smooth-slide':
+        stageTransform = `translateX(${interpolate(transProgress, [0, 1], [110, 0]).toFixed(1)}px)`;
+        break;
+      case 'zoom-burst':
+        stageTransform = `scale(${interpolate(transProgress, [0, 1], [1.14, 1]).toFixed(4)})`;
+        break;
+      case 'wipe-glass': {
+        const pct = Math.round(interpolate(transProgress, [0, 1], [100, 0]));
+        stageClip = `inset(0 ${pct}% 0 0)`;
+        break;
+      }
+      case 'cross-blur': {
+        const blurPx = interpolate(transProgress, [0, 1], [14, 0]);
+        stageFilter = blurPx > 0.3 ? `blur(${blurPx.toFixed(1)}px)` : 'none';
+        stageTransform = `scale(${interpolate(transProgress, [0, 1], [1.04, 1]).toFixed(4)})`;
+        break;
+      }
+      case 'flip-card':
+        stageTransform = `perspective(1200px) rotateY(${interpolate(transProgress, [0, 1], [-18, 0]).toFixed(2)}deg) scale(${interpolate(transProgress, [0, 1], [0.94, 1]).toFixed(4)})`;
+        break;
+      case 'flash-cut':
+        stageTransform = `scale(${interpolate(transProgress, [0, 1], [1.06, 1]).toFixed(4)})`;
+        flashOverlayOpacity = interpolate(frame, [0, 4, 11], [0.55, 0.25, 0], { extrapolateRight: 'clamp' });
+        break;
+      default:
+        break;
+    }
+  }
+
+  const fadeIn = interpolate(frame, [0, 8], [0.25, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const fadeOut = interpolate(
     frame,
-    [Math.max(0, durationInFrames - 10), durationInFrames],
+    [Math.max(0, durationInFrames - 9), durationInFrames],
     [1, 0.25],
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
   );
@@ -81,7 +159,7 @@ const SceneWrapper: React.FC<{
         showSafeZone={storyboard.showSafeZone}
       />
 
-      {/* 主舞台安全内容区 */}
+      {/* 主舞台安全内容区 + 电影转场层 */}
       <div
         style={{
           position: 'absolute',
@@ -93,7 +171,10 @@ const SceneWrapper: React.FC<{
           alignItems: 'center',
           justifyContent: 'center',
           zIndex: 20,
-          opacity: fadeOut,
+          opacity: Math.min(fadeIn, fadeOut),
+          transform: stageTransform || undefined,
+          filter: stageFilter !== 'none' ? stageFilter : undefined,
+          clipPath: stageClip,
         }}
       >
         <BlockComp
@@ -104,6 +185,18 @@ const SceneWrapper: React.FC<{
           avatarBustUrl={heroAvatarUrl}
         />
       </div>
+
+      {/* 闪切高光覆层 */}
+      {flashOverlayOpacity > 0.01 && (
+        <AbsoluteFill
+          style={{
+            background: '#FFFFFF',
+            opacity: flashOverlayOpacity,
+            pointerEvents: 'none',
+            zIndex: 80,
+          }}
+        />
+      )}
 
       {/* 角落 3D IP 电影级舒缓自然连续对口型浮窗 */}
       {storyboard.avatar?.enabled && scene.showAvatar !== false && (
@@ -131,6 +224,7 @@ export const VideoComposition: React.FC<{ storyboard: StoryboardData }> = ({ sto
   const mouthAll = storyboard.audio?.mouthData || [];
   const mouthOpenAll = storyboard.audio?.mouthOpenData || [];
   const prosodyAll = storyboard.audio?.prosodyData || [];
+  const sfxBase = (storyboard.sfxBaseUrl || '/static/vault/assets/sfx').replace(/\/$/, '');
 
   let cursorFrames = 0;
 
@@ -147,6 +241,17 @@ export const VideoComposition: React.FC<{ storyboard: StoryboardData }> = ({ sto
         const mouthOpenSlice = mouthOpenAll.slice(startFrame, startFrame + durationInFrames);
         const prosodySlice = prosodyAll.slice(startFrame, startFrame + durationInFrames);
 
+        const transition: TransitionId = scene.transition || storyboard.defaultTransition || 'smooth-slide';
+        const sfxChoice: SfxId =
+          scene.sfx || (storyboard.autoSfx !== false ? 'auto' : 'none');
+        const resolvedSfx =
+          sfxChoice === 'none'
+            ? null
+            : sfxChoice === 'auto'
+              ? resolveAutoSfx(scene, idx, transition)
+              : sfxChoice;
+        const sfxUrl = resolvedSfx ? `${sfxBase}/${resolvedSfx}.wav` : null;
+
         return (
           <Sequence
             key={scene.id || idx}
@@ -154,8 +259,10 @@ export const VideoComposition: React.FC<{ storyboard: StoryboardData }> = ({ sto
             durationInFrames={durationInFrames}
             name={`${scene.block} - ${scene.title}`}
           >
+            {sfxUrl && <Audio src={sfxUrl} volume={scene.sfxVolume ?? 0.24} />}
             <SceneWrapper
               scene={scene}
+              sceneIdx={idx}
               storyboard={storyboard}
               rmsSlice={rmsSlice}
               mouthSlice={mouthSlice}

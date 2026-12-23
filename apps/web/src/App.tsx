@@ -1,10 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
   AspectRatioKey,
+  CaptionStyleId,
   DEFAULT_DEMO_STORYBOARD,
+  SCENE_TEMPLATES,
   STUDIO_THEMES,
+  SceneTemplatePreset,
   StoryboardData,
   ThemeId,
+  TransitionId,
 } from '@ipanstudio/remotion-engine';
 import {
   Clapperboard,
@@ -14,6 +18,7 @@ import {
   Image as ImageIcon,
   Layers,
   Mic,
+  Scissors,
   Sparkles,
   Wand2,
 } from 'lucide-react';
@@ -49,13 +54,17 @@ export default function App() {
   const [qaReport, setQaReport] = useState<any>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // 一键开片双模式状态
+  // 一键开片双模式 + 场景母版 + 长视频切片状态
   const [topic, setTopic] = useState('扔一段口播全自动出60fps爆款视频，我搭建的iPanStudio开源工作台');
   const [aspect, setAspect] = useState<AspectRatioKey>('9:16');
   const [theme, setTheme] = useState<ThemeId>('obsidian-cyber');
   const [fps, setFps] = useState<number>(60);
+  const [captionStyle, setCaptionStyle] = useState<CaptionStyleId>('tiktok-bounce');
+  const [defaultTransition, setDefaultTransition] = useState<TransitionId>('smooth-slide');
+  const [activeTemplateId, setActiveTemplateId] = useState<string>('ai-tool-review');
   const [cutSilence, setCutSilence] = useState<boolean>(true);
   const [creatingMsg, setCreatingMsg] = useState<string | null>(null);
+  const [autoClipResult, setAutoClipResult] = useState<any>(null);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -91,19 +100,84 @@ export default function App() {
     }
   };
 
-  const handleQuickCreate = async (customTopic?: string, transcript = '') => {
+  const applySceneTemplate = (tpl: SceneTemplatePreset, launchNow = false) => {
+    setActiveTemplateId(tpl.id);
+    setAspect(tpl.aspect);
+    setTheme(tpl.theme);
+    setCaptionStyle(tpl.captionStyle);
+    setDefaultTransition(tpl.defaultTransition);
+    if (!topic.trim() || launchNow) {
+      setTopic(tpl.sampleTopic);
+    }
+    notify(`✨ 已套用母版「${tpl.name}」：${tpl.aspect} · ${tpl.defaultTransition} 转场 · 自动踩点 SFX`);
+    if (launchNow) {
+      handleQuickCreate(tpl.sampleTopic, '', tpl);
+    }
+  };
+
+  const handleQuickCreate = async (customTopic?: string, transcript = '', tplOverride?: SceneTemplatePreset) => {
     const t = (customTopic || topic).trim();
     if (!t) return;
-    setCreatingMsg('AI 总导演正在拆解结构、设计 3~6 秒分镜与大字封面配方...');
+    const tpl = tplOverride || SCENE_TEMPLATES.find((x) => x.id === activeTemplateId);
+    setCreatingMsg('AI 总导演正在拆解结构、匹配 22 款爆款动效积木、电影转场、SFX 音效与大字封面...');
     try {
-      const r = await api.createFromTopic({ topic: t, transcript, aspect, theme, fps });
+      const r = await api.createFromTopic({
+        topic: t,
+        transcript,
+        aspect: tplOverride ? tplOverride.aspect : aspect,
+        theme: tplOverride ? tplOverride.theme : theme,
+        fps,
+        captionStyle: tplOverride ? tplOverride.captionStyle : captionStyle,
+        defaultTransition: tplOverride ? tplOverride.defaultTransition : defaultTransition,
+        autoSfx: true,
+        featuredBlocks: tpl?.featuredBlocks || [],
+      });
       setStoryboard(r.storyboard);
       setQaReport(null);
       await refreshProjects();
       setNav('editor');
-      notify('🚀 爆款分镜与封面配方已生成！点击右上角「一键全自动出片」即可渲染');
+      notify('🚀 爆款分镜、电影转场与 SFX 配方已就绪！点击右上角「一键全自动出片」即可渲染');
     } catch (e: any) {
       notify(`❌ 创建失败: ${e.message}`);
+    } finally {
+      setCreatingMsg(null);
+    }
+  };
+
+  const handleDropAutoClip = async (file: File) => {
+    setCreatingMsg(`正在用 AutoClip 分析长视频「${file.name}」全片字幕并甄选 3~4 段黄金爆款高能切片...`);
+    try {
+      const r = await api.autoClipAnalyze(file, 4);
+      setAutoClipResult(r);
+      notify(`🔥 已从「${file.name}」智能挑出 ${r.clips?.length || 0} 段黄金爆款切片！点选即可转独立工程`);
+    } catch (e: any) {
+      notify(`❌ 长视频切片分析失败: ${e.message}`);
+    } finally {
+      setCreatingMsg(null);
+    }
+  };
+
+  const handleCreateFromClip = async (clip: any) => {
+    if (!autoClipResult?.sourcePath) return;
+    setCreatingMsg(`正在无损裁出高能片段「${clip.title}」并生成 60fps 动态字幕与流畅对口型工程...`);
+    try {
+      const r = await api.autoClipCreate({
+        sourcePath: autoClipResult.sourcePath,
+        startSec: clip.startSec,
+        endSec: clip.endSec,
+        title: clip.title,
+        aspect,
+        theme,
+        fps,
+        captionStyle,
+      });
+      setStoryboard(r.storyboard);
+      setQaReport(null);
+      await refreshProjects();
+      setNav('editor');
+      notify(`🎉 高能切片「${clip.title}」已生成独立 60fps 精剪工程！`);
+    } catch (e: any) {
+      notify(`❌ 切片建片失败: ${e.message}`);
     } finally {
       setCreatingMsg(null);
     }
@@ -337,6 +411,114 @@ export default function App() {
                   导入后自动用 auto-editor 剪除死静音与多余气口（推荐）
                 </label>
               </div>
+            </div>
+
+            {/* 6大零门槛爆款场景母版一键开片（源自 Remotion Templates / React Video Editor） */}
+            <div className="glass-panel rounded-3xl p-5 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-black text-white flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-amber-400" />
+                    6 套爆款场景母版（新手零门槛 · 点一下配齐画幅、风格、转场、字幕与 SFX 音效）
+                  </h2>
+                </div>
+                <span className="text-[11px] font-mono text-sky-400">22 款代码动效 · 6 大转场 · 10 款广播级 SFX</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {SCENE_TEMPLATES.map((tpl) => {
+                  const active = activeTemplateId === tpl.id;
+                  return (
+                    <div
+                      key={tpl.id}
+                      onClick={() => applySceneTemplate(tpl, false)}
+                      className={`rounded-2xl p-3.5 border cursor-pointer transition-all flex flex-col justify-between gap-2.5 ${
+                        active
+                          ? 'bg-sky-500/15 border-sky-400/70 shadow-lg shadow-sky-500/15'
+                          : 'bg-slate-900/65 border-white/10 hover:border-white/25'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-white">{tpl.name}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono text-[10px] font-bold">
+                            {tpl.badge}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 leading-relaxed">{tpl.description}</p>
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[10px] font-mono text-sky-300">
+                          {tpl.aspect} · {tpl.defaultTransition}
+                        </span>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            applySceneTemplate(tpl, true);
+                          }}
+                          disabled={!!creatingMsg}
+                          className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-200 hover:text-slate-950 text-[11px] font-bold transition"
+                        >
+                          一键套用开片 →
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* MODE 03: 长视频 AI 爆款高能切片（源自 AutoClip / FunClip） */}
+            <div className="glass-panel rounded-3xl p-5 space-y-3.5">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                <div className="lg:col-span-5 space-y-1.5">
+                  <div className="text-xs font-mono font-bold text-amber-400 flex items-center gap-1.5">
+                    <Scissors className="w-3.5 h-3.5" /> MODE 03 · AUTOCLIP 长视频一键切爆款切片
+                  </div>
+                  <h2 className="text-lg font-black text-white">扔进长录屏 / 播客 / 教程，AI 自动挑出 3~4 段黄金高能片段</h2>
+                  <p className="text-xs text-slate-400">
+                    全片字幕通读打分 → 自动标出最具完播潜力的起止时间与爆款理由 → 点一下直接转 9:16 竖屏 60fps 精剪工程
+                  </p>
+                </div>
+                <div className="lg:col-span-7">
+                  <DropZone
+                    compact
+                    accept="video/*"
+                    badge="AutoClip 长视频转爆款短片"
+                    title="把长视频 / 录屏 / 播客拖到这里（或点击选择），AI 自动甄选爆款片段"
+                    onFile={handleDropAutoClip}
+                    disabled={!!creatingMsg}
+                    icon={<Scissors className="w-4 h-4" />}
+                  />
+                </div>
+              </div>
+
+              {autoClipResult?.clips?.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-white/10">
+                  {autoClipResult.clips.map((c: any) => (
+                    <div key={c.id} className="rounded-2xl bg-slate-900/80 border border-amber-400/30 p-3.5 flex flex-col justify-between gap-2.5">
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-mono text-[10px] font-black">
+                            爆款分 {c.score}
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-400">
+                            {c.startSec}s ~ {c.endSec}s
+                          </span>
+                        </div>
+                        <div className="text-xs font-bold text-white">{c.title}</div>
+                        <div className="text-[11px] text-slate-400 line-clamp-2">{c.reason}</div>
+                      </div>
+                      <button
+                        onClick={() => handleCreateFromClip(c)}
+                        disabled={!!creatingMsg}
+                        className="w-full py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-slate-950 text-xs font-black"
+                      >
+                        一键转为 60fps 工程
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* 本地工程列表 */}

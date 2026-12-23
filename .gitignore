@@ -31,7 +31,10 @@ projects/*/audio/*.mp3
 projects/*/audio/scenes/
 projects/*/audio/concat.txt
 projects/*/media/
+projects/*/exports/
+projects/*/publish_kit.json
 projects/*/temp/
+vault/assets/autoclip_sessions/
 vault/assets/bgm/*.mp3
 vault/assets/bgm/*.wav
 vault/assets/videos/*.mp4

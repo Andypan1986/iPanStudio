@@ -16,6 +16,14 @@
     "tags": ["拆解", "蒸馏", "复刻"]
   },
   {
+    "id": "scene-master-templates",
+    "name": "6大场景母版一键开片系统",
+    "category": "策划与脚本",
+    "origin": "github-distilled (Remotion Templates / React Video Editor)",
+    "summary": "开箱即用6套高完播母版（AI神器测评/苹果干货卡/观点暴击/软件发布/AI对话教学/电影B-Roll），一键配齐画幅、风格、转场与音效",
+    "tags": ["零门槛", "场景母版", "一键开片"]
+  },
+  {
     "id": "aliyun-cosyvoice-voice-clone",
     "name": "CosyVoice v3.5 零显存声音克隆",
     "category": "音频与声纹",
@@ -40,6 +48,14 @@
     "tags": ["发音清洗", "零翻车"]
   },
   {
+    "id": "procedural-sfx-sound-design",
+    "name": "10款广播级零版权 SFX 自动踩点音效库",
+    "category": "音频与声纹",
+    "origin": "github-distilled (Video Shotcraft)",
+    "summary": "纯本地 DSP 合成 48kHz 立体声 Whoosh / Pop / Ding / Shutter / Glitch / BassDrop / Chime，切镜按积木类型自动踩点发声",
+    "tags": ["SFX音效", "踩点", "零版权"]
+  },
+  {
     "id": "auto-editor-smart-cut",
     "name": "口播智能去气口与静音剪辑 (Cut Video)",
     "category": "自动剪辑",
@@ -48,12 +64,36 @@
     "tags": ["auto-editor", "去气口", "快剪"]
   },
   {
+    "id": "autoclip-long-to-shorts",
+    "name": "长视频 AI 爆款高能切片引擎 (AutoClip)",
+    "category": "自动剪辑",
+    "origin": "github-distilled (AutoClip / FunClip)",
+    "summary": "拖入长视频/播客/教程，AI 通读全片字幕自动打分挑出 3~5 段黄金高能片段并一键转独立 60fps 短片工程",
+    "tags": ["长视频切片", "AutoClip", "高能片段"]
+  },
+  {
     "id": "remotion-60fps-motion-blocks",
-    "name": "Remotion 60fps 电影级代码动效积木库",
+    "name": "Remotion 22款电影级动效积木 + 6大转场引擎",
     "category": "动效与渲染",
-    "origin": "video1-distilled",
-    "summary": "16+高颜值 React 弹簧动效组件，支持 9:16/16:9/3:4/1:1 全平台 60fps 渲染",
-    "tags": ["Remotion", "60fps", "动效库"]
+    "origin": "github-distilled (Remotion Scenes / Video Shotcraft)",
+    "summary": "22款 React 弹簧动效积木（含动能暴击大字、3D真机浏览器框、AI对话气泡、发光时间轴、评论战绩墙、Ken Burns B-Roll）+ 6大电影转场",
+    "tags": ["Remotion", "22款积木", "6大转场", "60fps"]
+  },
+  {
+    "id": "kinetic-bilingual-captions",
+    "name": "4款爆款动感字幕 + 逐句精修 + 一键中英双语",
+    "category": "动效与渲染",
+    "origin": "github-distilled (Remotion Elements / VideoLingo)",
+    "summary": "内置 TikTok 弹跳卡拉OK、黑曜石胶囊、无框粗描边、电影中英双语4款字幕；支持逐句可视化改字、Qwen纠错与一键双语翻译",
+    "tags": ["TikTok字幕", "中英双语", "逐句精修"]
+  },
+  {
+    "id": "ai-broll-and-stock-media",
+    "name": "一键 AI 专属配图 & Pexels 4K 无版权 B-Roll",
+    "category": "素材与视觉",
+    "origin": "github-distilled (MoneyPrinterTurbo)",
+    "summary": "支持百炼 wan2.6-image 按分镜语义与配色一键生成零版权高清配图，并兼容 Pexels 无版权实拍素材检索，自动归档 Vault",
+    "tags": ["AI配图", "B-Roll", "Pexels"]
   },
   {
     "id": "screen-focus-pipeline",
@@ -70,6 +110,14 @@
     "origin": "ipan-original",
     "summary": "6大爆款大字撞色模板 + 3D IP破框景深 + 三端 2K 零乱码像素级导出",
     "tags": ["大字封面", "高点击率", "统一品牌"]
+  },
+  {
+    "id": "jianying-draft-and-publish-kit",
+    "name": "剪映专业版草稿导出 & 四平台发布文案包",
+    "category": "运营与交付",
+    "origin": "github-distilled (pyJianYingDraft)",
+    "summary": "一键导出标准剪映草稿工程文件夹（视频/配音/微秒级字幕轨自动排齐），同步生成抖音/小红书/B站/视频号爆款标题与标签",
+    "tags": ["剪映草稿", "全平台文案", "无缝二次精修"]
   },
   {
     "id": "douyin-open-cli",

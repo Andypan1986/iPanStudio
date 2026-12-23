@@ -1,0 +1,102 @@
+[
+  {
+    "id": "whoosh_fast",
+    "name": "疾风转场 Whoosh",
+    "category": "转场",
+    "description": "高频切镜疾风呼啸，适合快节奏滑入/冲焦",
+    "filename": "whoosh_fast.wav",
+    "url": "/static/vault/assets/sfx/whoosh_fast.wav",
+    "durationSec": 0.36,
+    "sizeBytes": 69164
+  },
+  {
+    "id": "whoosh_soft",
+    "name": "丝滑空气过渡",
+    "category": "转场",
+    "description": "柔和低噪空气流，适合苹果风/社论风叠化",
+    "filename": "whoosh_soft.wav",
+    "url": "/static/vault/assets/sfx/whoosh_soft.wav",
+    "durationSec": 0.48,
+    "sizeBytes": 92204
+  },
+  {
+    "id": "pop_bubble",
+    "name": "气泡弹出 Pop",
+    "category": "提示",
+    "description": "轻快气泡弹跳，适合要点卡片/AI对话气泡弹出",
+    "filename": "pop_bubble.wav",
+    "url": "/static/vault/assets/sfx/pop_bubble.wav",
+    "durationSec": 0.22,
+    "sizeBytes": 42284
+  },
+  {
+    "id": "ding_chime",
+    "name": "重点高亮 Ding",
+    "category": "强调",
+    "description": "清脆泛音铃响，适合 KPI 数字与核心结论点亮",
+    "filename": "ding_chime.wav",
+    "url": "/static/vault/assets/sfx/ding_chime.wav",
+    "durationSec": 0.85,
+    "sizeBytes": 163244
+  },
+  {
+    "id": "shutter_snap",
+    "name": "相机快门 Snap",
+    "category": "转场",
+    "description": "干脆快门双响，适合闪切/录屏抓拍/对比切换",
+    "filename": "shutter_snap.wav",
+    "url": "/static/vault/assets/sfx/shutter_snap.wav",
+    "durationSec": 0.18,
+    "sizeBytes": 34604
+  },
+  {
+    "id": "glitch_hit",
+    "name": "赛博脉冲 Glitch",
+    "category": "科技",
+    "description": "极客电子故障冲击，适合代码终端与痛点划除",
+    "filename": "glitch_hit.wav",
+    "url": "/static/vault/assets/sfx/glitch_hit.wav",
+    "durationSec": 0.28,
+    "sizeBytes": 53804
+  },
+  {
+    "id": "riser_whoosh",
+    "name": "悬念抬升 Riser",
+    "category": "情绪",
+    "description": "情绪蓄力抬升，适合揭晓真相与大招前奏",
+    "filename": "riser_whoosh.wav",
+    "url": "/static/vault/assets/sfx/riser_whoosh.wav",
+    "durationSec": 0.72,
+    "sizeBytes": 138284
+  },
+  {
+    "id": "bass_drop",
+    "name": "电影重低音 Drop",
+    "category": "爆点",
+    "description": "电影级 Sub-Bass 砸字冲击，适合巨型金句开场",
+    "filename": "bass_drop.wav",
+    "url": "/static/vault/assets/sfx/bass_drop.wav",
+    "durationSec": 0.65,
+    "sizeBytes": 124844
+  },
+  {
+    "id": "type_click",
+    "name": "机械键盘敲击",
+    "category": "实操",
+    "description": "清脆键帽敲击声，适合代码终端与打字机动画",
+    "filename": "type_click.wav",
+    "url": "/static/vault/assets/sfx/type_click.wav",
+    "durationSec": 0.09,
+    "sizeBytes": 17324
+  },
+  {
+    "id": "success_chord",
+    "name": "达成和弦 Chime",
+    "category": "收尾",
+    "description": "温暖 Cmaj9 成就和弦，适合 QA 验收与三连结尾",
+    "filename": "success_chord.wav",
+    "url": "/static/vault/assets/sfx/success_chord.wav",
+    "durationSec": 0.95,
+    "sizeBytes": 182444
+  }
+]

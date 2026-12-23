@@ -1,6 +1,6 @@
 import React from 'react';
 import { Img, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
-import { AvatarEmotion, SubtitleItem } from '../types/storyboard';
+import { AvatarEmotion, CaptionStyleId, SubtitleItem } from '../types/storyboard';
 import { FONT_STACK_BODY, FONT_STACK_DISPLAY, FONT_STACK_MONO, StudioTheme } from '../themes/presets';
 
 export const BrandChrome: React.FC<{
@@ -415,7 +415,7 @@ export const AvatarPresenter: React.FC<{
 export const DynamicCaptions: React.FC<{
   subtitles: SubtitleItem[];
   theme: StudioTheme;
-  styleMode?: 'pill' | 'cinematic' | 'bold-stroke';
+  styleMode?: CaptionStyleId;
 }> = ({ subtitles, theme, styleMode = 'pill' }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
@@ -429,11 +429,15 @@ export const DynamicCaptions: React.FC<{
   const pop = spring({
     frame: localFrame,
     fps,
-    config: { damping: 22, stiffness: 220, mass: 0.6 },
+    config: { damping: 20, stiffness: 240, mass: 0.58 },
   });
 
   const isKeyword = (token: string) =>
     (current.keywords || []).some((k) => k.toLowerCase() === token.toLowerCase() || token.includes(k));
+
+  const isTikTok = styleMode === 'tiktok-bounce';
+  const isBilingual = styleMode === 'bilingual-cinema' || styleMode === 'cinematic';
+  const isBoldStroke = styleMode === 'bold-stroke';
 
   const renderContent = () => {
     if (current.words && current.words.length > 1) {
@@ -442,15 +446,50 @@ export const DynamicCaptions: React.FC<{
         const isSpoken = now >= w.start - 0.02;
         const kw = isKeyword(w.text);
         const needSpace = idx > 0 && /^[A-Za-z0-9]/.test(w.text) && /[A-Za-z0-9]$/.test(current.words![idx - 1].text);
+
+        if (isTikTok) {
+          // 源自 Remotion Elements：TikTok 爆款弹跳卡拉OK（当前词高饱和亮盒 + 弹性放大）
+          const wordFrame = Math.max(0, Math.round((now - w.start) * fps));
+          const bounce = isActive
+            ? spring({ frame: wordFrame, fps, config: { damping: 12, stiffness: 320, mass: 0.45 } })
+            : 0;
+          return (
+            <React.Fragment key={idx}>
+              {needSpace ? ' ' : ''}
+              <span
+                style={{
+                  display: 'inline-block',
+                  color: isActive ? '#060A14' : isSpoken ? '#FFFFFF' : 'rgba(255,255,255,0.62)',
+                  background: isActive ? '#FACC15' : 'transparent',
+                  padding: isActive ? '2px 10px' : '0 2px',
+                  margin: isActive ? '0 3px' : '0',
+                  borderRadius: 12,
+                  transform: isActive ? `scale(${(1 + bounce * 0.16).toFixed(3)}) translateY(${(-bounce * 4).toFixed(1)}px)` : 'scale(1)',
+                  boxShadow: isActive ? '0 8px 24px rgba(250,204,21,0.55)' : 'none',
+                  fontWeight: 900,
+                }}
+              >
+                {w.text}
+              </span>
+            </React.Fragment>
+          );
+        }
+
         return (
           <React.Fragment key={idx}>
             {needSpace ? ' ' : ''}
             <span
               style={{
                 display: 'inline-block',
-                color: isActive ? '#FACC15' : kw && isSpoken ? '#38BDF8' : isSpoken ? '#FFFFFF' : 'rgba(255,255,255,0.52)',
-                background: isActive ? 'rgba(250,204,21,0.18)' : 'transparent',
-                padding: isActive ? '0 4px' : '0',
+                color: isActive
+                  ? '#FACC15'
+                  : kw && isSpoken
+                    ? '#38BDF8'
+                    : isSpoken
+                      ? '#FFFFFF'
+                      : 'rgba(255,255,255,0.58)',
+                background: isActive && !isBilingual ? 'rgba(250,204,21,0.18)' : 'transparent',
+                padding: isActive && !isBilingual ? '0 4px' : '0',
                 borderRadius: 6,
                 transform: isActive ? 'scale(1.05)' : 'scale(1)',
                 fontWeight: isActive || kw ? 900 : 800,
@@ -474,8 +513,8 @@ export const DynamicCaptions: React.FC<{
         <span
           key={idx}
           style={{
-            color: styleMode === 'pill' ? '#FACC15' : theme.highlightText,
-            background: styleMode === 'pill' ? 'rgba(250,204,21,0.16)' : theme.highlightBg,
+            color: isTikTok ? '#060A14' : '#FACC15',
+            background: isTikTok ? '#FACC15' : 'rgba(250,204,21,0.18)',
             padding: '2px 8px',
             borderRadius: 8,
             margin: '0 2px',
@@ -492,38 +531,72 @@ export const DynamicCaptions: React.FC<{
     <div
       style={{
         position: 'absolute',
-        left: isPortrait ? 40 : 250,
-        right: isPortrait ? 130 : 250,
-        bottom: isPortrait ? 245 : 46,
+        left: isPortrait ? 38 : 220,
+        right: isPortrait ? 126 : 220,
+        bottom: isPortrait ? 242 : 42,
         display: 'flex',
-        justifyContent: 'center',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 6,
         zIndex: 60,
         pointerEvents: 'none',
       }}
     >
       <div
         style={{
-          transform: `translateY(${interpolate(pop, [0, 1], [10, 0])}px) scale(${interpolate(pop, [0, 1], [0.97, 1])})`,
+          transform: `translateY(${interpolate(pop, [0, 1], [10, 0])}px) scale(${interpolate(pop, [0, 1], [0.96, 1])})`,
           opacity: pop,
-          padding: styleMode === 'bold-stroke' ? '8px 18px' : isPortrait ? '18px 34px' : '16px 36px',
-          borderRadius: 22,
-          background: styleMode === 'bold-stroke' ? 'transparent' : 'rgba(8, 12, 22, 0.88)',
-          border: styleMode === 'bold-stroke' ? 'none' : '1.5px solid rgba(255,255,255,0.16)',
-          boxShadow: styleMode === 'bold-stroke' ? 'none' : '0 16px 40px rgba(0,0,0,0.45)',
+          padding:
+            isBoldStroke || isTikTok
+              ? '8px 18px'
+              : isBilingual
+                ? '14px 34px'
+                : isPortrait
+                  ? '18px 34px'
+                  : '16px 36px',
+          borderRadius: isBilingual ? 16 : 22,
+          background:
+            isBoldStroke || isTikTok
+              ? 'transparent'
+              : isBilingual
+                ? 'rgba(5, 8, 16, 0.76)'
+                : 'rgba(8, 12, 22, 0.88)',
+          border:
+            isBoldStroke || isTikTok
+              ? 'none'
+              : isBilingual
+                ? '1px solid rgba(255,255,255,0.12)'
+                : '1.5px solid rgba(255,255,255,0.16)',
+          boxShadow: isBoldStroke || isTikTok ? 'none' : '0 16px 40px rgba(0,0,0,0.45)',
           fontFamily: FONT_STACK_DISPLAY,
-          fontSize: isPortrait ? 44 : 42,
+          fontSize: isTikTok ? (isPortrait ? 50 : 48) : isBilingual ? (isPortrait ? 40 : 38) : isPortrait ? 44 : 42,
           fontWeight: 900,
           lineHeight: 1.32,
           letterSpacing: 0.8,
           color: '#FFFFFF',
           textAlign: 'center',
           textShadow:
-            styleMode === 'bold-stroke'
-              ? '0 4px 16px rgba(0,0,0,0.95), -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000'
-              : '0 2px 8px rgba(0,0,0,0.5)',
+            isBoldStroke || isTikTok
+              ? '0 5px 18px rgba(0,0,0,0.95), -2.5px -2.5px 0 #000, 2.5px -2.5px 0 #000, -2.5px 2.5px 0 #000, 2.5px 2.5px 0 #000'
+              : '0 2px 8px rgba(0,0,0,0.55)',
         }}
       >
-        {renderContent()}
+        <div>{renderContent()}</div>
+        {isBilingual && current.secondaryText && (
+          <div
+            style={{
+              marginTop: 6,
+              fontFamily: FONT_STACK_BODY,
+              fontSize: isPortrait ? 24 : 22,
+              fontWeight: 600,
+              letterSpacing: 0.4,
+              color: 'rgba(226, 232, 240, 0.88)',
+              textShadow: '0 2px 6px rgba(0,0,0,0.8)',
+            }}
+          >
+            {current.secondaryText}
+          </div>
+        )}
       </div>
     </div>
   );

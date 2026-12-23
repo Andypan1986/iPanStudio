@@ -299,15 +299,88 @@ def _polish_captions_with_qwen(captions: List[Dict]) -> List[Dict]:
     return captions
 
 
+def _translate_captions_bilingual(captions: List[Dict]) -> List[Dict]:
+    """借鉴 VideoLingo：利用 Qwen 一键为中文字幕生成自然精炼的电影感英文副字幕 (secondaryText)"""
+    api_key = os.getenv("DASHSCOPE_API_KEY", "").strip()
+    if not api_key or not captions or len(captions) > 150:
+        return captions
+    try:
+        import urllib.request
+
+        lines = [c["text"] for c in captions]
+        prompt = (
+            "你是专业科技/AI短片双语字幕译员。请将下面这组中文字幕逐条翻译为简洁、地道、适合短视频画面展示的英文短句，"
+            "每条不超过 12 个英文单词，保持专有名词准确（如 Google Antigravity、iPanStudio、60fps、AI）。"
+            "严格返回一个 JSON 字符串数组，长度必须完全等于输入数组长度，不得增减条数。\n"
+            f"输入数组：{json.dumps(lines, ensure_ascii=False)}"
+        )
+        payload = json.dumps(
+            {
+                "model": "qwen-plus",
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.2,
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        content = data["choices"][0]["message"]["content"].strip()
+        m = re.search(r"\[[\s\S]*\]", content)
+        if not m:
+            return captions
+        translated = json.loads(m.group(0))
+        if isinstance(translated, list) and len(translated) == len(captions):
+            for cap, en in zip(captions, translated):
+                if isinstance(en, str) and en.strip():
+                    cap["secondaryText"] = en.strip()
+    except Exception:
+        return captions
+    return captions
+
+
+def export_srt(captions: List[Dict], out_srt: str) -> None:
+    Path(out_srt).parent.mkdir(parents=True, exist_ok=True)
+    with open(out_srt, "w", encoding="utf-8") as f:
+        for i, cap in enumerate(captions, 1):
+            body = cap["text"]
+            if cap.get("secondaryText"):
+                body = f"{body}\n{cap['secondaryText']}"
+            f.write(f"{i}\n{_fmt_srt(cap['start'])} --> {_fmt_srt(cap['end'])}\n{body}\n\n")
+
+
 def main():
-    parser = argparse.ArgumentParser(description="iPanStudio 智能语音转动态字幕工具")
-    parser.add_argument("--input", required=True, help="口播音频或视频路径")
+    parser = argparse.ArgumentParser(description="iPanStudio 智能语音转动态字幕 & 精校双语工具")
+    parser.add_argument("--action", default="transcribe", choices=["transcribe", "polish", "bilingual"])
+    parser.add_argument("--input", help="口播音频/视频路径（transcribe模式）或字幕 JSON 路径（polish/bilingual模式）")
     parser.add_argument("--out-json", required=True)
     parser.add_argument("--out-srt", required=True)
     parser.add_argument("--model", default="tiny", choices=["tiny", "base", "small"])
     parser.add_argument("--lang", default="zh")
     args = parser.parse_args()
-    print(json.dumps(transcribe_media(args.input, args.out_json, args.out_srt, args.model, args.lang), ensure_ascii=False, indent=2))
+
+    if args.action == "transcribe":
+        if not args.input:
+            raise ValueError("transcribe 模式必须提供 --input")
+        print(json.dumps(transcribe_media(args.input, args.out_json, args.out_srt, args.model, args.lang), ensure_ascii=False, indent=2))
+    else:
+        src_path = args.input or args.out_json
+        caps = json.loads(Path(src_path).read_text(encoding="utf-8"))
+        if args.action == "polish":
+            caps = _polish_captions_with_qwen(caps)
+        elif args.action == "bilingual":
+            caps = _translate_captions_bilingual(caps)
+        Path(args.out_json).write_text(json.dumps(caps, ensure_ascii=False, indent=2), encoding="utf-8")
+        export_srt(caps, args.out_srt)
+        print(json.dumps({"ok": True, "action": args.action, "caption_count": len(caps), "captions": caps}, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

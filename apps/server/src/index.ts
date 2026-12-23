@@ -271,6 +271,10 @@ app.post('/api/projects/create-from-topic', async (req, res) => {
       fps = 60,
       episodeTag = 'EP.01',
       brandName = 'iPanStudio',
+      captionStyle = 'pill',
+      defaultTransition = 'smooth-slide',
+      autoSfx = true,
+      featuredBlocks = [],
     } = req.body || {};
     if (!topic) return res.status(400).json({ ok: false, error: '请填写视频主题或爆款选题' });
 
@@ -291,9 +295,10 @@ app.post('/api/projects/create-from-topic', async (req, res) => {
     let cursor = 0;
     const scenes = (d.remake_scenes || []).map((s: any, idx: number) => {
       const dur = Math.max(3.2, Math.min(6.5, Number(((s.narration || '').length / 4.8).toFixed(1)) || 4.2));
+      const tplBlock = Array.isArray(featuredBlocks) && featuredBlocks[idx] ? featuredBlocks[idx] : undefined;
       const item = {
         id: `s${idx + 1}`,
-        block: s.block || 'IP01_HeroTitle',
+        block: tplBlock || s.block || 'IP01_HeroTitle',
         kicker: s.kicker || `0${idx + 1} / 核心章节`,
         title: s.title || topic,
         subtitle: s.subtitle || '',
@@ -302,6 +307,8 @@ app.post('/api/projects/create-from-topic', async (req, res) => {
         durationSec: dur,
         themeOverride: idx % 2 === 1 && theme === 'obsidian-cyber' ? 'mist-editorial' : undefined,
         emotion: s.emotion || 'explain',
+        transition: defaultTransition,
+        sfx: autoSfx ? 'auto' : 'none',
         bullets: s.bullets || [],
       };
       cursor += dur;
@@ -314,11 +321,13 @@ app.post('/api/projects/create-from-topic', async (req, res) => {
       title: topic,
       brandName,
       episodeTag,
-      theme: d.recommended_theme || theme,
+      theme: theme || d.recommended_theme || 'obsidian-cyber',
       aspect,
       fps,
       totalDurationSec: Number(cursor.toFixed(2)),
-      captionStyle: 'pill',
+      captionStyle,
+      defaultTransition,
+      autoSfx,
       avatar: {
         enabled: true,
         bustUrl: '/static/brand/ip_bust.png',
@@ -895,6 +904,349 @@ app.post('/api/projects/:id/render-cover', async (req, res) => {
       outputs.push({ aspect: asp, url: `/static/projects/${projId}/cover/${fileName}`, path: outPath });
     }
     res.json({ ok: true, covers: outputs });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// ======================== SFX 音效库 / 字幕双语精校 / AI配图B-Roll / 长视频切片 / 剪映草稿 & 发布文案 ========================
+app.get('/api/sfx', async (_req, res) => {
+  try {
+    const manifestPath = path.join(VAULT_DIR, 'assets', 'sfx', 'manifest.json');
+    if (!fs.existsSync(manifestPath)) {
+      await runPythonJson('packages/audio-pipeline/sfx_synth.py', ['--out-dir', path.dirname(manifestPath)]);
+    }
+    const items = readJsonSafe<any[]>(manifestPath, []);
+    res.json({ ok: true, items });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 字幕一键 Qwen 纠错 或 VideoLingo 电影中英双语翻译 */
+app.post('/api/projects/:id/subtitles/action', async (req, res) => {
+  try {
+    const projId = String(req.params.id);
+    const { action = 'polish', subtitles } = req.body || {};
+    const projDir = path.join(PROJECTS_DIR, projId);
+    const sbPath = path.join(projDir, 'storyboard.json');
+    if (!fs.existsSync(sbPath)) return res.status(404).json({ ok: false, error: '工程不存在' });
+    const sb = readJsonSafe<any>(sbPath, null);
+    const audioDir = path.join(projDir, 'audio');
+    ensureDir(audioDir);
+    const subJson = path.join(audioDir, 'subtitles.json');
+    const subSrt = path.join(audioDir, 'subtitles.srt');
+    const sourceSubs = Array.isArray(subtitles) ? subtitles : sb.subtitles || [];
+    writeJson(subJson, sourceSubs);
+
+    const out = await runPythonJson('packages/audio-pipeline/subtitle_engine.py', [
+      '--action',
+      action === 'bilingual' ? 'bilingual' : 'polish',
+      '--input',
+      subJson,
+      '--out-json',
+      subJson,
+      '--out-srt',
+      subSrt,
+    ]);
+    sb.subtitles = out.captions || sourceSubs;
+    if (action === 'bilingual') {
+      sb.captionStyle = 'bilingual-cinema';
+    }
+    writeJson(sbPath, sb);
+    res.json({ ok: true, action, subtitles: sb.subtitles, captionStyle: sb.captionStyle });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 分镜一键 AI 专属配图 B-Roll（阿里云百炼 wan2.6-image，零版权自动匹配风格与画幅） */
+app.post('/api/projects/:id/generate-broll', async (req, res) => {
+  try {
+    const projId = String(req.params.id);
+    const { prompt, aspect = '9:16', theme = 'obsidian-cyber' } = req.body || {};
+    if (!prompt) return res.status(400).json({ ok: false, error: '请提供画面描述词' });
+
+    const mediaDir = path.join(PROJECTS_DIR, projId, 'media');
+    ensureDir(mediaDir);
+    const fname = `ai_broll_${Date.now().toString(36)}.png`;
+    const outPath = path.join(mediaDir, fname);
+
+    const result = await runPythonJson('packages/audio-pipeline/broll_engine.py', [
+      'ai-image',
+      '--prompt',
+      prompt,
+      '--aspect',
+      aspect,
+      '--theme',
+      theme,
+      '--output',
+      outPath,
+    ]);
+
+    // 同步归档进 Vault 全局素材库
+    const vaultDest = path.join(VAULT_DIR, 'assets', 'images', fname);
+    ensureDir(path.dirname(vaultDest));
+    if (fs.existsSync(outPath)) fs.copyFileSync(outPath, vaultDest);
+
+    res.json({
+      ok: true,
+      url: `/static/projects/${projId}/media/${fname}`,
+      mediaType: 'image',
+      result,
+    });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 无版权 B-Roll 检索（支持 Pexels 4K + 本地库回退提示） */
+app.post('/api/broll/search', async (req, res) => {
+  try {
+    const { query, aspect = '9:16', perPage = 8 } = req.body || {};
+    if (!query) return res.status(400).json({ ok: false, error: '请输入画面关键词' });
+    const data = await runPythonJson('packages/audio-pipeline/broll_engine.py', [
+      'stock-search',
+      '--query',
+      query,
+      '--aspect',
+      aspect,
+      '--per-page',
+      String(perPage),
+    ]);
+    res.json({ ok: true, ...data });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 长视频爆款高能切片 Step 1：拖入长视频 → AI 自动扫描全片字幕并甄选 3~5 段黄金高能切片 */
+app.post('/api/projects/auto-clip/analyze', upload.single('media'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ ok: false, error: '请拖入或选择一段长视频素材' });
+    const sessionId = `clip_${Date.now().toString(36)}_${uuidv4().slice(0, 4)}`;
+    const workDir = path.join(VAULT_DIR, 'assets', 'autoclip_sessions', sessionId);
+    ensureDir(workDir);
+    const origName = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
+    const ext = path.extname(origName).toLowerCase() || '.mp4';
+    const savedVideo = path.join(workDir, `source${ext}`);
+    fs.copyFileSync(req.file.path, savedVideo);
+
+    const analysis = await runPythonJson('packages/audio-pipeline/broll_engine.py', [
+      'auto-clip',
+      '--input',
+      savedVideo,
+      '--work-dir',
+      workDir,
+      '--max-clips',
+      String(req.body?.maxClips || 4),
+    ]);
+    res.json({ ok: true, sessionId, sourcePath: savedVideo, originalName: origName, ...analysis });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 长视频爆款高能切片 Step 2：一键将选中的高能片段裁剪并转化为独立 60fps 精剪工程 */
+app.post('/api/projects/auto-clip/create', async (req, res) => {
+  try {
+    const {
+      sourcePath,
+      startSec,
+      endSec,
+      title = '高能爆款切片',
+      aspect = '9:16',
+      theme = 'obsidian-cyber',
+      fps = 60,
+      captionStyle = 'tiktok-bounce',
+    } = req.body || {};
+    if (!sourcePath || !fs.existsSync(sourcePath)) {
+      return res.status(400).json({ ok: false, error: '源视频文件不存在，请重新拖入分析' });
+    }
+
+    const projectId = `proj_${Date.now().toString(36)}_${uuidv4().slice(0, 4)}`;
+    const projDir = path.join(PROJECTS_DIR, projectId);
+    const audioDir = path.join(projDir, 'audio');
+    const mediaDir = path.join(projDir, 'media');
+    ensureDir(audioDir);
+    ensureDir(mediaDir);
+
+    const clippedVideo = path.join(mediaDir, 'highlight_clip.mp4');
+    await runPythonJson('packages/audio-pipeline/broll_engine.py', [
+      'extract-clip',
+      '--input',
+      sourcePath,
+      '--output',
+      clippedVideo,
+      '--start',
+      String(startSec || 0),
+      '--end',
+      String(endSec || 30),
+    ]);
+
+    const masterWav = path.join(audioDir, 'master.wav');
+    const masterMp3 = path.join(audioDir, 'master.mp3');
+    const normRes = await runPythonJson('packages/audio-pipeline/audio_post.py', [
+      'normalize',
+      '--input',
+      clippedVideo,
+      '--output',
+      masterWav,
+    ]);
+    await runCommand('ffmpeg', ['-y', '-hide_banner', '-v', 'error', '-i', masterWav, '-c:a', 'libmp3lame', '-b:a', '192k', masterMp3]);
+
+    const subJson = path.join(audioDir, 'subtitles.json');
+    const subSrt = path.join(audioDir, 'subtitles.srt');
+    const asrRes = await runPythonJson('packages/audio-pipeline/subtitle_engine.py', [
+      '--input',
+      masterWav,
+      '--out-json',
+      subJson,
+      '--out-srt',
+      subSrt,
+      '--model',
+      'tiny',
+    ]);
+
+    const rmsJson = path.join(audioDir, 'rms_envelope.json');
+    await runPythonJson('packages/audio-pipeline/audio_post.py', [
+      'rms',
+      '--input',
+      masterWav,
+      '--output',
+      rmsJson,
+      '--fps',
+      String(fps),
+      '--subtitles',
+      subJson,
+    ]);
+
+    const captions = readJsonSafe<any[]>(subJson, []);
+    const rmsObj = readJsonSafe<any>(rmsJson, {});
+    const totalDur = Number(normRes.duration_sec || Math.max(5, Number(endSec) - Number(startSec)));
+    const clipUrl = `/static/projects/${projectId}/media/highlight_clip.mp4`;
+
+    // 黄金 3 段切片节奏：高能破题大字 + 原片聚焦实景 + 收尾引导
+    const d1 = Number(Math.min(3.5, totalDur * 0.22).toFixed(2));
+    const d3 = Number(Math.min(3.5, totalDur * 0.2).toFixed(2));
+    const d2 = Number(Math.max(2.0, totalDur - d1 - d3).toFixed(2));
+    const scenes = [
+      {
+        id: 's1',
+        block: 'IP22_FullBleedBroll',
+        kicker: '01 / 高能原片直击',
+        title,
+        subtitle: '长视频 AI 智能甄选爆款片段',
+        narration: captions[0]?.text || title,
+        startSec: 0,
+        durationSec: d1,
+        transition: 'zoom-burst',
+        sfx: 'bass_drop',
+        mediaUrl: clipUrl,
+        mediaType: 'video',
+      },
+      {
+        id: 's2',
+        block: 'IP18_BrowserShowcase',
+        kicker: '02 / 核心干货高光',
+        title,
+        subtitle: asrRes.full_text?.slice(0, 28) || '精华实操画面',
+        narration: asrRes.full_text || title,
+        startSec: d1,
+        durationSec: d2,
+        transition: 'smooth-slide',
+        sfx: 'whoosh_fast',
+        mediaUrl: clipUrl,
+        mediaType: 'video',
+      },
+      {
+        id: 's3',
+        block: 'IP16_OutroCTA',
+        kicker: '03 / 收藏跟学',
+        title: '完整版已就绪 · 点赞收藏不迷路',
+        subtitle: '关注获取更多 AI 高效实操',
+        narration: captions[captions.length - 1]?.text || '点赞收藏跟学',
+        startSec: Number((d1 + d2).toFixed(2)),
+        durationSec: d3,
+        transition: 'cross-blur',
+        sfx: 'success_chord',
+      },
+    ];
+
+    const storyboard = {
+      projectId,
+      title,
+      brandName: 'iPanStudio',
+      episodeTag: 'CLIP',
+      theme,
+      aspect,
+      fps,
+      totalDurationSec: totalDur,
+      captionStyle,
+      defaultTransition: 'zoom-burst',
+      autoSfx: true,
+      avatar: {
+        enabled: true,
+        bustUrl: '/static/brand/ip_bust.png',
+        avatarUrl: '/static/brand/ip_avatar.png',
+        fullUrl: '/static/brand/ip_full.png',
+        mouthFrames: [
+          '/static/brand/mouth/mouth_0_closed.png',
+          '/static/brand/mouth/mouth_1_slight.png',
+          '/static/brand/mouth/mouth_2_open.png',
+          '/static/brand/mouth/mouth_3_wide.png',
+        ],
+        name: 'iPan AI',
+      },
+      audio: {
+        masterPath: masterWav,
+        masterMp3Path: masterMp3,
+        masterUrl: `/static/projects/${projectId}/audio/master.mp3?v=${Date.now()}`,
+        rmsPath: rmsJson,
+        rmsData: rmsObj.rms || [],
+        mouthData: rmsObj.mouth || [],
+        mouthOpenData: rmsObj.mouth_open || [],
+        prosodyData: rmsObj.prosody || [],
+        lufs: normRes.after_lufs,
+        engine: 'auto-clip',
+      },
+      scenes,
+      subtitles: captions,
+    };
+
+    writeJson(path.join(projDir, 'storyboard.json'), storyboard);
+    res.json({ ok: true, projectId, storyboard });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 借鉴 pyJianYingDraft：一键导出剪映专业版标准草稿目录 */
+app.post('/api/projects/:id/export-jianying', async (req, res) => {
+  try {
+    const projId = String(req.params.id);
+    const projDir = path.join(PROJECTS_DIR, projId);
+    const syncToJianying = Boolean(req.body?.syncToJianying);
+    const args = ['export-draft', '--project-dir', projDir];
+    if (syncToJianying) args.push('--sync-jianying');
+    const data = await runPythonJson('packages/export-pipeline/jianying_draft.py', args);
+    res.json({ ok: true, ...data });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** 一键生成 抖音 / 小红书 / B站 / 视频号 4 平台爆款标题、话题标签与置顶首评 */
+app.post('/api/projects/:id/publish-kit', async (req, res) => {
+  try {
+    const projId = String(req.params.id);
+    const projDir = path.join(PROJECTS_DIR, projId);
+    const data = await runPythonJson('packages/export-pipeline/jianying_draft.py', [
+      'publish-kit',
+      '--project-dir',
+      projDir,
+    ]);
+    res.json({ ok: true, ...data });
   } catch (e: any) {
     res.status(500).json({ ok: false, error: e.message });
   }

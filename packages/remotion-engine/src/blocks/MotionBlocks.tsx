@@ -696,7 +696,7 @@ export const IP06_KpiMetrics: React.FC<BlockProps> = ({ scene, theme, isPortrait
               <div style={{ marginTop: 16, fontFamily: FONT_STACK_BODY, fontSize: 30, fontWeight: 700, color: theme.textSecondary }}>
                 {m.label}
               </div>
-              {m.delta && (
+              {'delta' in m && m.delta && (
                 <div
                   style={{
                     marginTop: 14,

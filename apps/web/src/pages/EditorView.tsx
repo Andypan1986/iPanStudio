@@ -3,11 +3,16 @@ import { Player, PlayerRef } from '@remotion/player';
 import {
   ASPECT_PRESETS,
   AspectRatioKey,
+  CaptionStyleId,
   MOTION_BLOCK_CATALOG,
   MotionBlockId,
+  SFX_CATALOG,
   STUDIO_THEMES,
+  SfxId,
   StoryboardData,
   ThemeId,
+  TRANSITION_PRESETS,
+  TransitionId,
   VideoComposition,
 } from '@ipanstudio/remotion-engine';
 import {
@@ -16,7 +21,6 @@ import {
   CheckCircle2,
   Copy,
   Download,
-  Film,
   FolderOpen,
   Image as ImageIcon,
   Layers,
@@ -25,15 +29,21 @@ import {
   Play,
   Plus,
   Save,
+  Share2,
   ShieldCheck,
   Sparkles,
   Trash2,
+  Type,
+  Volume2,
   Wand2,
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { DropZone } from '../components/DropZone';
 import { MediaPickerModal, VaultMediaItem } from '../components/MediaPickerModal';
+import { MiniTimeline } from '../components/MiniTimeline';
+import { SubtitleEditorPanel } from '../components/SubtitleEditorPanel';
+import { PublishModal } from '../components/PublishModal';
 
 interface EditorViewProps {
   storyboard: StoryboardData;
@@ -57,6 +67,8 @@ export const EditorView: React.FC<EditorViewProps> = ({
   const [renderedUrl, setRenderedUrl] = useState<string | null>(null);
   const [pickerMode, setPickerMode] = useState<'visual' | 'bgm' | null>(null);
   const [analyzeScreenOnDrop, setAnalyzeScreenOnDrop] = useState(true);
+  const [leftTab, setLeftTab] = useState<'scenes' | 'subtitles'>('scenes');
+  const [publishOpen, setPublishOpen] = useState(false);
 
   const preset = ASPECT_PRESETS[storyboard.aspect] || ASPECT_PRESETS['9:16'];
   const fps = storyboard.fps || 60;
@@ -84,13 +96,83 @@ export const EditorView: React.FC<EditorViewProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  /** 点击左侧任意分镜卡片 → 右侧 60fps 播放器精准跳转到该镜头起始帧并预览！ */
+  /** 点击左侧任意分镜卡片或迷你轨道 → 右侧 60fps 播放器精准跳转到目标帧！ */
   const selectAndSeekScene = (idx: number) => {
     setSelectedIdx(idx);
     const sc = storyboard.scenes[idx];
     if (sc && playerRef.current) {
       const targetFrame = Math.max(0, Math.round((sc.startSec || 0) * fps));
       playerRef.current.seekTo(targetFrame);
+    }
+  };
+
+  const seekToSec = (sec: number) => {
+    if (playerRef.current) {
+      playerRef.current.seekTo(Math.max(0, Math.round(sec * fps)));
+    }
+  };
+
+  const playSfxPreview = (sfxId: SfxId | undefined) => {
+    const id = !sfxId || sfxId === 'auto' ? 'whoosh_fast' : sfxId;
+    if (id === 'none') return;
+    try {
+      const audio = new window.Audio(`/static/vault/assets/sfx/${id}.wav`);
+      audio.volume = 0.55;
+      audio.play().catch(() => {});
+    } catch {}
+  };
+
+  const handleSubtitleAiAction = async (action: 'polish' | 'bilingual') => {
+    setBusyStep({
+      label:
+        action === 'bilingual'
+          ? '正在调用 VideoLingo 双语引擎生成电影感英文副字幕并自动切换双语模式...'
+          : '正在调用 Qwen 对全片字幕执行同音错别字精校（保持原时间轴不变）...',
+      progress: 55,
+    });
+    try {
+      const res = await api.subtitleAction(storyboard.projectId, action, storyboard.subtitles || []);
+      onChange({
+        ...storyboard,
+        subtitles: res.subtitles || storyboard.subtitles,
+        captionStyle: (res.captionStyle as CaptionStyleId) || storyboard.captionStyle,
+      });
+      onNotify(
+        action === 'bilingual'
+          ? '🌐 全片中英双语电影字幕已生成并启用双语底栏！'
+          : '✨ 全片字幕同音错别字精校完成！'
+      );
+    } catch (e: any) {
+      onNotify(`❌ 字幕处理失败: ${e.message}`);
+    } finally {
+      setBusyStep(null);
+    }
+  };
+
+  const handleGenerateAiBroll = async () => {
+    if (!activeScene) return;
+    const prompt = `${activeScene.title}，${activeScene.subtitle || activeScene.narration || ''}`.slice(0, 120);
+    setBusyStep({
+      label: `正在使用百炼 wan2.6-image 为第 ${selectedIdx + 1} 镜生成专属零版权高清 B-Roll 配图...`,
+      progress: 58,
+    });
+    try {
+      const res = await api.generateAiBroll(storyboard.projectId, {
+        prompt,
+        aspect: storyboard.aspect,
+        theme: activeScene.themeOverride || storyboard.theme,
+      });
+      const visualBlocks: MotionBlockId[] = ['IP10_ScreenFocus', 'IP15_SplitShowcase', 'IP18_BrowserShowcase', 'IP22_FullBleedBroll'];
+      const patch: any = { mediaUrl: res.url, mediaType: 'image' };
+      if (!visualBlocks.includes(activeScene.block)) {
+        patch.block = 'IP22_FullBleedBroll';
+      }
+      updateScene(selectedIdx, patch);
+      onNotify(`🎨 AI 专属配图已生成并绑定至第 ${selectedIdx + 1} 镜（同步归档进素材库）！`);
+    } catch (e: any) {
+      onNotify(`❌ AI 配图生成失败: ${e.message}`);
+    } finally {
+      setBusyStep(null);
     }
   };
 
@@ -208,8 +290,9 @@ export const EditorView: React.FC<EditorViewProps> = ({
         mediaType: res.mediaType,
       };
       // 如果当前积木不是支持画面展示的积木，智能自动切到最佳画面积木！
-      if (activeScene && activeScene.block !== 'IP10_ScreenFocus' && activeScene.block !== 'IP15_SplitShowcase') {
-        patch.block = res.mediaType === 'video' ? 'IP10_ScreenFocus' : 'IP15_SplitShowcase';
+      const visualBlocks: MotionBlockId[] = ['IP10_ScreenFocus', 'IP15_SplitShowcase', 'IP18_BrowserShowcase', 'IP22_FullBleedBroll'];
+      if (activeScene && !visualBlocks.includes(activeScene.block)) {
+        patch.block = res.mediaType === 'video' ? 'IP18_BrowserShowcase' : 'IP22_FullBleedBroll';
       }
       if (res.focusPoint) patch.focusPoint = res.focusPoint;
       updateScene(selectedIdx, patch);
@@ -242,8 +325,9 @@ export const EditorView: React.FC<EditorViewProps> = ({
         mediaUrl: item.url,
         mediaType: item.type === 'video' ? 'video' : 'image',
       };
-      if (activeScene && activeScene.block !== 'IP10_ScreenFocus' && activeScene.block !== 'IP15_SplitShowcase') {
-        patch.block = item.type === 'video' ? 'IP10_ScreenFocus' : 'IP15_SplitShowcase';
+      const visualBlocks: MotionBlockId[] = ['IP10_ScreenFocus', 'IP15_SplitShowcase', 'IP18_BrowserShowcase', 'IP22_FullBleedBroll'];
+      if (activeScene && !visualBlocks.includes(activeScene.block)) {
+        patch.block = item.type === 'video' ? 'IP18_BrowserShowcase' : 'IP22_FullBleedBroll';
       }
       updateScene(selectedIdx, patch);
       onNotify(`✅ 已从素材库选用「${item.name}」并绑定到第 ${selectedIdx + 1} 镜`);
@@ -283,6 +367,13 @@ export const EditorView: React.FC<EditorViewProps> = ({
         mode={pickerMode || 'visual'}
         onClose={() => setPickerMode(null)}
         onSelect={handleSelectVaultItem}
+      />
+
+      <PublishModal
+        open={publishOpen}
+        projectId={storyboard.projectId}
+        onClose={() => setPublishOpen(false)}
+        onNotify={onNotify}
       />
 
       {/* 顶部清晰 4 步工作流状态栏 + 一键全自动主按钮 */}
@@ -336,15 +427,40 @@ export const EditorView: React.FC<EditorViewProps> = ({
               ))}
             </select>
 
-            {/* 字幕样式 */}
+            {/* 字幕样式（4款爆款预设） */}
             <select
               value={storyboard.captionStyle || 'pill'}
-              onChange={(e) => onChange({ ...storyboard, captionStyle: e.target.value as any })}
+              onChange={(e) => onChange({ ...storyboard, captionStyle: e.target.value as CaptionStyleId })}
               className="bg-slate-900 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-slate-200"
             >
               <option value="pill">字幕：黑曜石磨砂胶囊</option>
+              <option value="tiktok-bounce">字幕：TikTok 弹跳卡拉OK 🔥</option>
               <option value="bold-stroke">字幕：爆款无框粗描边</option>
+              <option value="bilingual-cinema">字幕：电影中英双语底栏</option>
             </select>
+
+            {/* 全局电影转场 */}
+            <select
+              value={storyboard.defaultTransition || 'smooth-slide'}
+              onChange={(e) => onChange({ ...storyboard, defaultTransition: e.target.value as TransitionId })}
+              className="bg-slate-900 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-cyan-300"
+            >
+              {TRANSITION_PRESETS.map((tr) => (
+                <option key={tr.id} value={tr.id}>
+                  转场：{tr.name}
+                </option>
+              ))}
+            </select>
+
+            <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer px-1">
+              <input
+                type="checkbox"
+                checked={storyboard.autoSfx !== false}
+                onChange={(e) => onChange({ ...storyboard, autoSfx: e.target.checked })}
+                className="accent-amber-400"
+              />
+              踩点SFX
+            </label>
 
             <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer px-1.5">
               <input
@@ -409,6 +525,14 @@ export const EditorView: React.FC<EditorViewProps> = ({
             </button>
 
             <button
+              onClick={() => setPublishOpen(true)}
+              disabled={!!busyStep}
+              className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-bold flex items-center gap-1.5"
+            >
+              <Share2 className="w-3.5 h-3.5" /> 剪映草稿 / 文案
+            </button>
+
+            <button
               onClick={() => handleRender(!hasAudio)}
               disabled={!!busyStep}
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 hover:brightness-110 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-lg shadow-sky-500/30 disabled:opacity-50"
@@ -453,6 +577,40 @@ export const EditorView: React.FC<EditorViewProps> = ({
             icon={<Mic className="w-4 h-4" />}
           />
 
+          {/* 左栏模式切换：分镜编排 vs 字幕逐句精修 */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setLeftTab('scenes')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
+                leftTab === 'scenes'
+                  ? 'bg-sky-500/20 border-sky-400/50 text-white'
+                  : 'bg-slate-900/60 border-white/10 text-slate-400 hover:text-white'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 text-sky-400" /> 分镜与素材编排 ({storyboard.scenes.length}镜)
+            </button>
+            <button
+              onClick={() => setLeftTab('subtitles')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
+                leftTab === 'subtitles'
+                  ? 'bg-amber-500/20 border-amber-400/50 text-white'
+                  : 'bg-slate-900/60 border-white/10 text-slate-400 hover:text-white'
+              }`}
+            >
+              <Type className="w-3.5 h-3.5 text-amber-400" /> 字幕逐句精修 / 双语 ({storyboard.subtitles?.length || 0}条)
+            </button>
+          </div>
+
+          {leftTab === 'subtitles' ? (
+            <SubtitleEditorPanel
+              subtitles={storyboard.subtitles || []}
+              busy={!!busyStep}
+              onChange={(nextSubs) => onChange({ ...storyboard, subtitles: nextSubs })}
+              onSeekSec={seekToSec}
+              onAiAction={handleSubtitleAiAction}
+            />
+          ) : (
+            <>
           {/* 分镜卡片时间轴（点哪镜，右边播放器秒跳到哪镜！） */}
           <div className="glass-panel rounded-2xl p-4">
             <div className="flex items-center justify-between mb-3">
@@ -523,16 +681,25 @@ export const EditorView: React.FC<EditorViewProps> = ({
           {/* 当前选中镜头精细编辑 + A-Roll 拖放素材槽 */}
           {activeScene && (
             <div className="glass-panel rounded-2xl p-4 space-y-3.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-mono font-bold text-sky-400 uppercase tracking-wider">
-                  精修第 {selectedIdx + 1} 镜 · 双层画面与素材槽位
+                  精修第 {selectedIdx + 1} 镜 · 双层画面与转场 SFX
                 </div>
-                <button
-                  onClick={() => setPickerMode('visual')}
-                  className="px-3 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-xs font-bold flex items-center gap-1.5"
-                >
-                  <FolderOpen className="w-3.5 h-3.5" /> 从本地素材库选择
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    onClick={handleGenerateAiBroll}
+                    disabled={!!busyStep}
+                    className="px-3 py-1 rounded-lg bg-gradient-to-r from-amber-500/25 to-orange-500/25 hover:from-amber-500/35 hover:to-orange-500/35 border border-amber-400/40 text-amber-200 text-xs font-bold flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> 一键 AI 专属配图
+                  </button>
+                  <button
+                    onClick={() => setPickerMode('visual')}
+                    className="px-3 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" /> 从本地素材库选择
+                  </button>
+                </div>
               </div>
 
               {/* 单个镜头专属画面素材拖放区 */}
@@ -584,7 +751,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">动效积木 (IP01~IP16)</label>
+                  <label className="text-[11px] text-slate-400 block mb-1">动效积木 (22款 · IP01~IP22)</label>
                   <select
                     value={activeScene.block}
                     onChange={(e) => updateScene(selectedIdx, { block: e.target.value })}
@@ -592,11 +759,57 @@ export const EditorView: React.FC<EditorViewProps> = ({
                   >
                     {MOTION_BLOCK_CATALOG.map((b) => (
                       <option key={b.id} value={b.id}>
+                        {b.isPro ? '★ ' : ''}
                         {b.code} · {b.name} ({b.category})
                       </option>
                     ))}
                   </select>
                 </div>
+                <div>
+                  <label className="text-[11px] text-slate-400 block mb-1">切镜电影转场 (6大预设)</label>
+                  <select
+                    value={activeScene.transition || ''}
+                    onChange={(e) =>
+                      updateScene(selectedIdx, {
+                        transition: e.target.value ? (e.target.value as TransitionId) : undefined,
+                      })
+                    }
+                    className="w-full bg-slate-900 border border-white/10 rounded-xl px-2.5 py-2 text-xs text-cyan-200"
+                  >
+                    <option value="">跟随全片默认转场</option>
+                    {TRANSITION_PRESETS.map((tr) => (
+                      <option key={tr.id} value={tr.id}>
+                        {tr.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] text-slate-400 block mb-1">踩点 SFX 音效 (点喇叭试听)</label>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={activeScene.sfx || 'auto'}
+                      onChange={(e) => updateScene(selectedIdx, { sfx: e.target.value as SfxId })}
+                      className="flex-1 min-w-0 bg-slate-900 border border-white/10 rounded-xl px-2 py-2 text-xs text-amber-200"
+                    >
+                      {SFX_CATALOG.map((sx) => (
+                        <option key={sx.id} value={sx.id}>
+                          {sx.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={() => playSfxPreview(activeScene.sfx)}
+                      className="p-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/30 text-amber-300 shrink-0"
+                      title="试听该音效"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] text-slate-400 block mb-1">单镜明暗交替风格</label>
                   <select
@@ -672,6 +885,8 @@ export const EditorView: React.FC<EditorViewProps> = ({
               </div>
             </div>
           )}
+            </>
+          )}
         </div>
 
         {/* 右侧：实时 60fps 交互播放器 + QA 体检面板 */}
@@ -705,6 +920,16 @@ export const EditorView: React.FC<EditorViewProps> = ({
                 style={{ width: '100%', height: '100%' }}
               />
             </div>
+
+            {/* 剪映式可视化迷你彩色分镜与字幕导览轨 */}
+            <MiniTimeline
+              scenes={storyboard.scenes}
+              subtitles={storyboard.subtitles || []}
+              totalSec={totalSec}
+              selectedIdx={selectedIdx}
+              onSelectScene={selectAndSeekScene}
+              onSeekSec={seekToSec}
+            />
 
             {renderedUrl && (
               <div className="w-full mt-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/30 flex items-center justify-between">

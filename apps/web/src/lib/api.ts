@@ -42,6 +42,45 @@ export const api = {
       body: JSON.stringify({ bgmPath, bgmName, gainDb }),
     }),
   getVaultMedia: () => req('/api/vault/media'),
+  getSfxList: () => req('/api/sfx'),
+  subtitleAction: (id: string, action: 'polish' | 'bilingual', subtitles: any[]) =>
+    req(`/api/projects/${id}/subtitles/action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, subtitles }),
+    }),
+  generateAiBroll: (id: string, payload: { prompt: string; aspect: string; theme: string }) =>
+    req(`/api/projects/${id}/generate-broll`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  searchStockBroll: (query: string, aspect: string) =>
+    req('/api/broll/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, aspect }),
+    }),
+  autoClipAnalyze: (file: File, maxClips = 4) => {
+    const fd = new FormData();
+    fd.append('media', file);
+    fd.append('maxClips', String(maxClips));
+    return req('/api/projects/auto-clip/analyze', { method: 'POST', body: fd });
+  },
+  autoClipCreate: (payload: any) =>
+    req('/api/projects/auto-clip/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  exportJianying: (id: string, syncToJianying = true) =>
+    req(`/api/projects/${id}/export-jianying`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ syncToJianying }),
+    }),
+  generatePublishKit: (id: string) =>
+    req(`/api/projects/${id}/publish-kit`, { method: 'POST' }),
   saveStoryboard: (id: string, storyboard: any) =>
     req(`/api/projects/${id}/storyboard`, {
       method: 'PUT',

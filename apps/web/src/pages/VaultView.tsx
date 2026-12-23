@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { MOTION_BLOCK_CATALOG, STUDIO_THEMES } from '@ipanstudio/remotion-engine';
-import { BookOpen, Box, Cpu, Music, Save, Sparkles } from 'lucide-react';
+import { MOTION_BLOCK_CATALOG, SFX_CATALOG, STUDIO_THEMES, TRANSITION_PRESETS } from '@ipanstudio/remotion-engine';
+import { BookOpen, Box, Cpu, Music, Save, Sparkles, Volume2 } from 'lucide-react';
 import { api } from '../lib/api';
 
 export const VaultView: React.FC<{ onNotify: (msg: string) => void }> = ({ onNotify }) => {
@@ -45,19 +45,54 @@ export const VaultView: React.FC<{ onNotify: (msg: string) => void }> = ({ onNot
       </div>
 
       {tab === 'effects' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {MOTION_BLOCK_CATALOG.map((b) => (
-            <div key={b.id} className="glass-card rounded-2xl p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 font-mono text-xs font-black">
-                  {b.code}
-                </span>
-                <span className="text-[11px] text-slate-400">{b.category}</span>
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {MOTION_BLOCK_CATALOG.map((b) => (
+              <div key={b.id} className="glass-card rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className={`px-2 py-0.5 rounded-md font-mono text-xs font-black ${b.isPro ? 'bg-amber-500/20 text-amber-300' : 'bg-sky-500/20 text-sky-300'}`}>
+                    {b.isPro ? '★ ' : ''}{b.code}
+                  </span>
+                  <span className="text-[11px] text-slate-400">{b.category}</span>
+                </div>
+                <div className="text-sm font-bold text-white">{b.name}</div>
+                <div className="text-xs text-slate-400 leading-relaxed">{b.description}</div>
               </div>
-              <div className="text-sm font-bold text-white">{b.name}</div>
-              <div className="text-xs text-slate-400 leading-relaxed">{b.description}</div>
+            ))}
+          </div>
+
+          <div className="glass-panel rounded-2xl p-5 space-y-3">
+            <div className="text-sm font-bold text-white flex items-center gap-2">
+              <Volume2 className="w-4 h-4 text-amber-400" />
+              10 款广播级零版权 SFX 音效库（点一下实时试听） & 6 大电影转场
             </div>
-          ))}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+              {SFX_CATALOG.filter((s) => s.id !== 'auto' && s.id !== 'none').map((sx) => (
+                <button
+                  key={sx.id}
+                  onClick={() => {
+                    const a = new window.Audio(`/static/vault/assets/sfx/${sx.id}.wav`);
+                    a.volume = 0.6;
+                    a.play().catch(() => {});
+                  }}
+                  className="p-3 rounded-xl bg-slate-900/80 hover:bg-amber-500/15 border border-white/10 hover:border-amber-400/40 text-left transition group"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono text-amber-300">{sx.category}</span>
+                    <Volume2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-300" />
+                  </div>
+                  <div className="text-xs font-bold text-white mt-1">{sx.name}</div>
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-white/10">
+              {TRANSITION_PRESETS.filter((t) => t.id !== 'none').map((tr) => (
+                <span key={tr.id} className="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-[11px] font-semibold">
+                  🎬 {tr.name}：{tr.desc}
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
