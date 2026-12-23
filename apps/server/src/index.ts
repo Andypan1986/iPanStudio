@@ -23,8 +23,9 @@ app.use(cors());
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
-// 静态资源暴露给前端 Remotion Player、素材选择器与封面预览
+// 静态资源暴露给前端 Remotion Player、素材选择器与封面预览（同时兼容 /brand 简写路径）
 app.use('/static/brand', express.static(path.join(VAULT_DIR, 'brand')));
+app.use('/brand', express.static(path.join(VAULT_DIR, 'brand')));
 app.use('/static/vault', express.static(VAULT_DIR));
 app.use('/static/projects', express.static(PROJECTS_DIR));
 const LOCAL_BGM_DIR = process.env.IPAN_BGM_DIR || 'F:\\iMusic';

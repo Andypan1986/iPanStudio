@@ -27,10 +27,15 @@ export const CoverStudioView: React.FC<{
   initialConfig?: CoverConfig;
   onNotify: (msg: string) => void;
 }> = ({ projectId, initialConfig, onNotify }) => {
+  const normalizeAvatar = (u?: string) => {
+    if (!u) return '/static/brand/ip_bust.png';
+    if (u.startsWith('/brand/')) return `/static${u}`;
+    return u;
+  };
   const [config, setConfig] = useState<CoverConfig>({
     ...DEFAULT_COVER_CONFIG,
-    avatarUrl: '/static/brand/ip_bust.png',
     ...(initialConfig || {}),
+    avatarUrl: normalizeAvatar(initialConfig?.avatarUrl),
   });
   const [busy, setBusy] = useState(false);
   const [exported, setExported] = useState<Array<{ aspect: string; url: string }>>([]);
