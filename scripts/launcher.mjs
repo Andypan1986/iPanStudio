@@ -33,13 +33,39 @@ function checkHealth() {
   });
 }
 
+function findWindowsChrome() {
+  const candidates = [
+    process.env.IPAN_CHROME_PATH,
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    process.env.LOCALAPPDATA
+      ? path.join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'Application', 'chrome.exe')
+      : null,
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p)) || null;
+}
+
 function openBrowser(targetUrl) {
   if (process.platform === 'win32') {
+    const chromePath = findWindowsChrome();
+    if (chromePath) {
+      console.log(`[Open] Launching Google Chrome -> ${targetUrl}`);
+      const chrome = spawn(chromePath, [targetUrl], {
+        detached: true,
+        stdio: 'ignore',
+      });
+      chrome.unref();
+      return;
+    }
     execFile('cmd.exe', ['/c', 'start', '', targetUrl], { windowsHide: true });
   } else if (process.platform === 'darwin') {
-    execFile('open', [targetUrl]);
+    execFile('open', ['-a', 'Google Chrome', targetUrl], (err) => {
+      if (err) execFile('open', [targetUrl]);
+    });
   } else {
-    execFile('xdg-open', [targetUrl]);
+    execFile('google-chrome', [targetUrl], (err) => {
+      if (err) execFile('xdg-open', [targetUrl]);
+    });
   }
 }
 
