@@ -205,8 +205,17 @@ export default function App() {
       {/* 主工作区 */}
       <main className="flex-1 p-6 max-w-[1640px] mx-auto w-full space-y-5">
         {toast && (
-          <div className="fixed top-5 right-6 z-50 px-5 py-3 rounded-2xl bg-slate-900/95 border border-sky-400/50 text-sm font-semibold text-white shadow-2xl shadow-sky-500/25 backdrop-blur-xl">
-            {toast}
+          <div className="fixed top-5 right-6 z-50 max-w-lg px-4 py-3 rounded-2xl bg-slate-900/95 border border-sky-400/50 text-xs sm:text-sm font-semibold text-white shadow-2xl shadow-sky-500/25 backdrop-blur-xl flex items-start gap-3">
+            <div className="max-h-32 overflow-y-auto break-words leading-relaxed flex-1">
+              {toast}
+            </div>
+            <button
+              onClick={() => setToast(null)}
+              className="shrink-0 text-slate-400 hover:text-white px-1.5 py-0.5 rounded-lg hover:bg-white/10 transition"
+              title="关闭提示"
+            >
+              ✕
+            </button>
           </div>
         )}
 

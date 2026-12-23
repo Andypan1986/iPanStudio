@@ -174,7 +174,7 @@ app.get('/api/projects', (_req, res) => {
   ensureDir(PROJECTS_DIR);
   const dirs = fs
     .readdirSync(PROJECTS_DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(PROJECTS_DIR, d.name, 'storyboard.json')))
     .map((d) => {
       const sbPath = path.join(PROJECTS_DIR, d.name, 'storyboard.json');
       const qaPath = path.join(PROJECTS_DIR, d.name, 'qa-report.json');
@@ -370,6 +370,7 @@ app.put('/api/projects/:id/storyboard', (req, res) => {
 
 /** 首页直接拖入一段口播视频/音频 → 一键创建工程 + 去气口 + 字幕 + 平滑口型包络 + 配套动效分镜 */
 app.post('/api/projects/create-from-narration', upload.single('media'), async (req, res) => {
+  let createdProjDir: string | null = null;
   try {
     if (!req.file) return res.status(400).json({ ok: false, error: '请拖入或选择一段口播音频/视频' });
     const aspect = req.body?.aspect || '9:16';
@@ -380,6 +381,7 @@ app.post('/api/projects/create-from-narration', upload.single('media'), async (r
 
     const projectId = `proj_${Date.now().toString(36)}_${uuidv4().slice(0, 4)}`;
     const projDir = path.join(PROJECTS_DIR, projectId);
+    createdProjDir = projDir;
     const audioDir = path.join(projDir, 'audio');
     const mediaDir = path.join(projDir, 'media');
     ensureDir(audioDir);
@@ -512,7 +514,7 @@ app.post('/api/projects/create-from-narration', upload.single('media'), async (r
       audio: {
         masterPath: masterWav,
         masterMp3Path: masterMp3,
-        masterUrl: `/static/projects/${projectId}/audio/master.mp3`,
+        masterUrl: `/static/projects/${projectId}/audio/master.mp3?v=${Date.now()}`,
         rmsPath: rmsJson,
         rmsData: rmsObj.rms || [],
         mouthData: rmsObj.mouth || [],
@@ -541,8 +543,17 @@ app.post('/api/projects/create-from-narration', upload.single('media'), async (r
     };
 
     writeJson(path.join(projDir, 'storyboard.json'), storyboard);
+    createdProjDir = null;
     res.json({ ok: true, projectId, storyboard, cutReport, asrRes });
   } catch (e: any) {
+    // 若中途出错且尚未写出 storyboard.json，自动清理半成品空壳目录，避免首页残留空工程
+    if (createdProjDir && fs.existsSync(createdProjDir) && !fs.existsSync(path.join(createdProjDir, 'storyboard.json'))) {
+      try {
+        fs.rmSync(createdProjDir, { recursive: true, force: true });
+      } catch {
+        // ignore cleanup errors
+      }
+    }
     res.status(500).json({ ok: false, error: e.message });
   }
 });
