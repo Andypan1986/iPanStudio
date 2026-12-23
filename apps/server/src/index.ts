@@ -210,17 +210,31 @@ app.get('/api/projects/:id', (req, res) => {
   if (!fs.existsSync(sbPath)) return res.status(404).json({ ok: false, error: '工程不存在' });
   const storyboard = readJsonSafe<any>(sbPath, null);
   const qa = readJsonSafe<any>(path.join(dir, 'qa-report.json'), null);
-  // 附带 Web 可访问 URL
+  // 附带 Web 可访问 URL（追加文件 mtime 版本戳，彻底消除重录/重配音后浏览器 Range 缓存冲突与 416 错误）
   const masterMp3 = path.join(dir, 'audio', 'master.mp3');
   if (fs.existsSync(masterMp3)) {
+    const v = Math.floor(fs.statSync(masterMp3).mtimeMs);
     storyboard.audio = storyboard.audio || {};
-    storyboard.audio.masterUrl = `/static/projects/${String(req.params.id)}/audio/master.mp3`;
+    storyboard.audio.masterUrl = `/static/projects/${String(req.params.id)}/audio/master.mp3?v=${v}`;
   } else if (storyboard?.audio?.masterPath && fs.existsSync(storyboard.audio.masterPath)) {
+    const v = Math.floor(fs.statSync(storyboard.audio.masterPath).mtimeMs);
     const rel = path.relative(PROJECTS_DIR, storyboard.audio.masterPath).replace(/\\/g, '/');
-    storyboard.audio.masterUrl = `/static/projects/${rel}`;
+    storyboard.audio.masterUrl = `/static/projects/${rel}?v=${v}`;
   }
-  if (storyboard?.audio?.rmsPath && fs.existsSync(storyboard.audio.rmsPath)) {
-    const rmsJson = readJsonSafe<any>(storyboard.audio.rmsPath, {});
+  const defaultRmsPath = path.join(dir, 'audio', 'rms_envelope.json');
+  const candidateRmsPath = storyboard?.audio?.rmsPath
+    ? path.isAbsolute(storyboard.audio.rmsPath)
+      ? storyboard.audio.rmsPath
+      : path.resolve(REPO_ROOT, storyboard.audio.rmsPath)
+    : defaultRmsPath;
+  const finalRmsPath = fs.existsSync(candidateRmsPath)
+    ? candidateRmsPath
+    : fs.existsSync(defaultRmsPath)
+      ? defaultRmsPath
+      : null;
+  if (finalRmsPath) {
+    const rmsJson = readJsonSafe<any>(finalRmsPath, {});
+    storyboard.audio = storyboard.audio || {};
     storyboard.audio.rmsData = rmsJson.rms || [];
     storyboard.audio.mouthData = rmsJson.mouth || [];
     storyboard.audio.mouthOpenData = rmsJson.mouth_open || [];
@@ -932,6 +946,16 @@ if (fs.existsSync(WEB_DIST)) {
     res.sendFile(path.join(WEB_DIST, 'index.html'));
   });
 }
+
+// 优雅处理静态资源 416 Range 越界与通用错误，避免控制台堆栈刷屏
+app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err && (err.status === 416 || err.statusCode === 416 || err.name === 'RangeNotSatisfiableError')) {
+    res.status(416).end();
+    return;
+  }
+  if (res.headersSent) return next(err);
+  res.status(err?.status || 500).json({ ok: false, error: err?.message || 'Internal Server Error' });
+});
 
 app.listen(PORT, () => {
   console.log(`iPanStudio Workbench & API running at http://127.0.0.1:${PORT} and http://localhost:${PORT}`);

@@ -19,14 +19,18 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 
-# Rendered Media & Large Binaries (keep structure, ignore heavy outputs)
+# Rendered Media & Large Binaries (keep structure, ignore heavy outputs & private user projects)
+projects/proj_*/
 projects/*/renders/*.mp4
 projects/*/renders/*.mov
 projects/*/renders/*.webm
+projects/*/audio/*.mp4
+projects/*/audio/*.mov
 projects/*/audio/*.wav
 projects/*/audio/*.mp3
 projects/*/audio/scenes/
 projects/*/audio/concat.txt
+projects/*/media/
 projects/*/temp/
 vault/assets/bgm/*.mp3
 vault/assets/bgm/*.wav
