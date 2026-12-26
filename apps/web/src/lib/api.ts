@@ -185,6 +185,13 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getVault: () => req('/api/vault'),
+  getFrameAtlas: () => req('/api/frame-atlas'),
+  createFromFrameAtlas: (payload: { styleId: string; aspect?: string; theme?: string; fps?: number }) =>
+    req('/api/frame-atlas/create-project', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
   getAgentsMd: () => req('/api/agents-md'),
   saveAgentsMd: (content: string) =>
     req('/api/agents-md', {

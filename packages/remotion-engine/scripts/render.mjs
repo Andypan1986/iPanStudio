@@ -66,6 +66,8 @@ function startAssetServer() {
           target = path.join(REPO_ROOT, 'projects', urlPath.slice('/projects/'.length));
         } else if (urlPath.startsWith('/vault/')) {
           target = path.join(REPO_ROOT, 'vault', urlPath.slice('/vault/'.length));
+        } else if (urlPath.startsWith('/frame-atlas/')) {
+          target = path.join(REPO_ROOT, 'vault', 'frame-atlas', urlPath.slice('/frame-atlas/'.length));
         } else if (urlPath.startsWith('/local-media/')) {
           target = path.join(process.env.IPAN_LOCAL_MEDIA_DIR || 'E:\\素材', urlPath.slice('/local-media/'.length));
         } else if (urlPath.startsWith('/local-bgm/')) {
@@ -122,6 +124,7 @@ function rewriteAssetUrl(url, baseUrl) {
     url.startsWith('/brand/') ||
     url.startsWith('/projects/') ||
     url.startsWith('/vault/') ||
+    url.startsWith('/frame-atlas/') ||
     url.startsWith('/local-media/') ||
     url.startsWith('/local-bgm/')
   ) {
@@ -246,6 +249,9 @@ async function main() {
       }
       for (const s of sb.scenes || []) {
         if (s.mediaUrl) s.mediaUrl = rewriteAssetUrl(s.mediaUrl, baseUrl);
+        if (Array.isArray(s.galleryUrls)) {
+          s.galleryUrls = s.galleryUrls.map((u) => rewriteAssetUrl(u, baseUrl));
+        }
       }
       // 挂载本地 SFX 音效库供离线 60fps 渲染精准混入转场与踩点音效
       sb.sfxBaseUrl = `${baseUrl}/vault/assets/sfx`;
@@ -257,38 +263,63 @@ async function main() {
         browserExecutable,
       });
 
-      const concurrency = parseInt(args.concurrency || process.env.IPAN_RENDER_CONCURRENCY || '2', 10);
-      let lastPct = -1;
-      await renderMedia({
-        composition: comp,
-        serveUrl,
-        codec: 'h264',
-        audioCodec: 'aac',
-        outputLocation: outPath,
-        inputProps: { storyboard: sb },
-        concurrency,
-        crf: 18,
-        pixelFormat: 'yuv420p',
-        browserExecutable,
-        onProgress: ({ progress }) => {
-          const pct = Math.round(progress * 100);
-          if (pct !== lastPct && pct % 10 === 0) {
-            lastPct = pct;
-            console.log(`[Render Progress] ${pct}%`);
-          }
-        },
-      });
-      console.log(
-        JSON.stringify({
-          ok: true,
-          mode: 'video',
+      if (mode === 'still') {
+        const targetFrame = Math.max(0, Math.min(comp.durationInFrames - 1, parseInt(args.frame || '0', 10)));
+        const isPng = outPath.toLowerCase().endsWith('.png');
+        await renderStill({
+          composition: comp,
+          serveUrl,
           output: outPath,
-          width: comp.width,
-          height: comp.height,
-          fps: comp.fps,
-          durationSec: Number((comp.durationInFrames / comp.fps).toFixed(2)),
-        })
-      );
+          frame: targetFrame,
+          inputProps: { storyboard: sb },
+          imageFormat: isPng ? 'png' : 'jpeg',
+          ...(isPng ? {} : { jpegQuality: 90 }),
+          browserExecutable,
+        });
+        console.log(
+          JSON.stringify({
+            ok: true,
+            mode: 'still',
+            output: outPath,
+            frame: targetFrame,
+            width: comp.width,
+            height: comp.height,
+          })
+        );
+      } else {
+        const concurrency = parseInt(args.concurrency || process.env.IPAN_RENDER_CONCURRENCY || '2', 10);
+        let lastPct = -1;
+        await renderMedia({
+          composition: comp,
+          serveUrl,
+          codec: 'h264',
+          audioCodec: 'aac',
+          outputLocation: outPath,
+          inputProps: { storyboard: sb },
+          concurrency,
+          crf: 18,
+          pixelFormat: 'yuv420p',
+          browserExecutable,
+          onProgress: ({ progress }) => {
+            const pct = Math.round(progress * 100);
+            if (pct !== lastPct && pct % 10 === 0) {
+              lastPct = pct;
+              console.log(`[Render Progress] ${pct}%`);
+            }
+          },
+        });
+        console.log(
+          JSON.stringify({
+            ok: true,
+            mode: 'video',
+            output: outPath,
+            width: comp.width,
+            height: comp.height,
+            fps: comp.fps,
+            durationSec: Number((comp.durationInFrames / comp.fps).toFixed(2)),
+          })
+        );
+      }
     }
   } finally {
     server.close();

@@ -16,6 +16,7 @@ import {
   FolderOpen,
   Layers,
   Mic,
+  Palette,
   PenLine,
   Rocket,
   Scissors,
@@ -28,9 +29,10 @@ import { DropZone } from './components/DropZone';
 import { OneClickPipelineModal } from './components/OneClickPipelineModal';
 import { EditorView } from './pages/EditorView';
 import { ViralRadarView } from './pages/ViralRadarView';
+import { FrameAtlasView, FrameAtlasItem } from './pages/FrameAtlasView';
 import { BrandCenterView } from './pages/BrandCenterView';
 
-type NavKey = 'home' | 'editor' | 'viral' | 'brand';
+type NavKey = 'home' | 'editor' | 'viral' | 'atlas' | 'brand';
 type HomeInputMode = 'narration' | 'topic' | 'autoclip';
 
 export default function App() {
@@ -243,11 +245,47 @@ export default function App() {
     }
   };
 
-  // 左侧极简 4 项主导航（彻底告别 6 个割裂孤岛菜单）
+  const handleApplyStyleToScene = async (item: FrameAtlasItem, imageIndex: number) => {
+    const img = item.images?.[imageIndex] || item.images?.[0];
+    const currentScenes = [...(storyboard.scenes || [])];
+    const lastEnd = currentScenes.reduce((acc, s) => acc + (Number(s.durationSec) || 4), 0);
+    const newScene: any = {
+      id: `fa_${item.id}_${Date.now().toString(36).slice(-4)}`,
+      block: 'IP24_StyleSpotlight',
+      kicker: `画风志 / ${item.id}`,
+      styleCode: String(item.id),
+      badgeText: `${item.category} · ${item.volume}`,
+      title: item.name,
+      subtitle: item.en,
+      mediaUrl: img?.url || '/static/brand/ip_bust.png',
+      mediaType: 'image',
+      palette: (item.colors || []).slice(0, 6),
+      bullets: (item.keys || []).slice(0, 3),
+      promptPreview: (item.style || '').slice(0, 120),
+      narration: `这套「${item.name}」的核心是${(item.keys || []).join('、')}。`,
+      startSec: Number(lastEnd.toFixed(3)),
+      durationSec: 5.5,
+      emotion: 'explain',
+    };
+    const nextSb: StoryboardData = {
+      ...storyboard,
+      scenes: [...currentScenes, newScene],
+      totalDurationSec: Number((lastEnd + 5.5).toFixed(3)),
+    };
+    setStoryboard(nextSb);
+    setNav('editor');
+    if (storyboard.projectId) {
+      api.saveStoryboard(storyboard.projectId, nextSb).catch(() => {});
+    }
+    notify(`🎨 已将「${item.name}」以 IP24 聚光灯镜头插入当前工程！`);
+  };
+
+  // 左侧精简主导航（集成画风志 Frame Atlas）
   const navItems: Array<{ key: NavKey; label: string; sub: string; icon: any }> = [
     { key: 'home', label: '一键出片', sub: '极速成片入口', icon: Rocket },
     { key: 'editor', label: '专业工作台', sub: '精剪 · 封面 · 交付', icon: Clapperboard },
     { key: 'viral', label: '爆款拆解', sub: '热榜与公式复刻', icon: Flame },
+    { key: 'atlas', label: '画风志', sub: '32种画风 · 103词', icon: Palette },
     { key: 'brand', label: '品牌资产', sub: '声纹 · IP · 动效库', icon: Layers },
   ];
 
@@ -319,7 +357,7 @@ export default function App() {
           />
           <div className="min-w-0">
             <div className="text-[11px] font-bold text-white truncate">3D 主播已就绪</div>
-            <div className="text-[10px] font-mono text-emerald-400">● 流畅口型 · 22动效</div>
+            <div className="text-[10px] font-mono text-emerald-400">● 流畅口型 · 24动效</div>
           </div>
         </div>
       </aside>
@@ -649,7 +687,22 @@ export default function App() {
           />
         )}
 
-        {/* ==================== 页面 4：统一品牌资产中心（声纹克隆 + IP + 动效 + SFX + 记忆） ==================== */}
+        {/* ==================== 页面 4：画风志 Frame Atlas（32 种画风离线图鉴） ==================== */}
+        {nav === 'atlas' && (
+          <FrameAtlasView
+            aspect={aspect}
+            theme={theme}
+            fps={fps}
+            onApplyStyleToScene={handleApplyStyleToScene}
+            onProjectCreated={async (_sb, projectId) => {
+              await refreshProjects();
+              await loadProject(projectId, true);
+            }}
+            onNotify={notify}
+          />
+        )}
+
+        {/* ==================== 页面 5：统一品牌资产中心（声纹克隆 + IP + 动效 + SFX + 记忆） ==================== */}
         {nav === 'brand' && <BrandCenterView onNotify={notify} />}
       </main>
     </div>

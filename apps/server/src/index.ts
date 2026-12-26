@@ -27,6 +27,8 @@ app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 app.use('/static/brand', express.static(path.join(VAULT_DIR, 'brand')));
 app.use('/brand', express.static(path.join(VAULT_DIR, 'brand')));
 app.use('/static/vault', express.static(VAULT_DIR));
+app.use('/static/frame-atlas', express.static(path.join(VAULT_DIR, 'frame-atlas')));
+app.use('/frame-atlas', express.static(path.join(VAULT_DIR, 'frame-atlas')));
 app.use('/static/projects', express.static(PROJECTS_DIR));
 const LOCAL_BGM_DIR = process.env.IPAN_BGM_DIR || 'F:\\iMusic';
 if (fs.existsSync(LOCAL_BGM_DIR)) {
@@ -730,10 +732,29 @@ app.get('/api/vault/media', (_req, res) => {
   scanDir(path.join(VAULT_DIR, 'assets', 'images'), '/static/vault/assets/images', '已归档图片库', /\.(png|jpg|jpeg|webp)$/i, 'image');
   scanDir(path.join(VAULT_DIR, 'assets', 'videos'), '/static/vault/assets/videos', '已归档视频库', /\.(mp4|mov|webm)$/i, 'video');
   scanDir(path.join(VAULT_DIR, 'brand', 'expressions'), '/static/brand/expressions', '3D 表情包', /\.png$/i, 'image');
+  const atlasJsonPath = path.join(VAULT_DIR, 'frame-atlas', 'atlas.json');
+  if (fs.existsSync(atlasJsonPath)) {
+    const atlas = readJsonSafe<any>(atlasJsonPath, { items: [] });
+    for (const it of atlas?.items || []) {
+      const imgs = Array.isArray(it.images) ? it.images : [];
+      imgs.forEach((im: any, idx: number) => {
+        if (!im?.src) return;
+        const suffix = imgs.length > 1 ? ` (图${idx + 1})` : '';
+        items.push({
+          id: `frame_atlas_${it.id}_${idx}`,
+          name: `${it.id} ${it.name}${suffix}`,
+          type: 'image',
+          source: '画风志 Frame Atlas',
+          url: `/static/frame-atlas/${im.src}`,
+          filePath: path.join(VAULT_DIR, 'frame-atlas', im.src),
+        });
+      });
+    }
+  }
   scanDir(LOCAL_MEDIA_DIR, '/static/local-media', '本地 E:\\素材', /\.(png|jpg|jpeg|webp|mp4|mov)$/i);
   scanDir(LOCAL_BGM_DIR, '/static/local-bgm', '本地 BGM 曲库', /\.(mp3|wav|m4a)$/i, 'audio');
 
-  res.json({ ok: true, items: items.slice(0, 120) });
+  res.json({ ok: true, items: items.slice(0, 200) });
 });
 
 /** 扔一段真实口播音频/视频：去气口 + ASR词级字幕 + RMS口型包络 + 智能配镜 */
@@ -1955,6 +1976,9 @@ app.get('/api/vault', (_req, res) => {
     }
   }
 
+  const atlasPath = path.join(VAULT_DIR, 'frame-atlas', 'atlas.json');
+  const atlasMeta = fs.existsSync(atlasPath) ? readJsonSafe<any>(atlasPath, { meta: {} })?.meta : null;
+
   res.json({
     ok: true,
     skills,
@@ -1963,12 +1987,209 @@ app.get('/api/vault', (_req, res) => {
     bgmDir,
     bgmCount: bgmList.length,
     bgmSample: bgmList.slice(0, 15),
+    frameAtlasCount: atlasMeta?.styleCount || 0,
+    frameAtlasUrl: fs.existsSync(path.join(VAULT_DIR, 'frame-atlas', 'index.html'))
+      ? '/static/frame-atlas/index.html'
+      : null,
     brand: {
       bustUrl: '/static/brand/ip_bust.png',
       avatarUrl: '/static/brand/ip_avatar.png',
       fullUrl: '/static/brand/ip_full.png',
     },
   });
+});
+
+// ======================== 画风志 Frame Atlas 图鉴 API ========================
+app.get('/api/frame-atlas', (_req, res) => {
+  const atlasPath = path.join(VAULT_DIR, 'frame-atlas', 'atlas.json');
+  if (!fs.existsSync(atlasPath)) {
+    return res.status(404).json({ ok: false, error: '未找到本地 vault/frame-atlas/atlas.json' });
+  }
+  const atlas = readJsonSafe<any>(atlasPath, { meta: {}, items: [] });
+  const items = (atlas.items || []).map((it: any) => ({
+    ...it,
+    images: (it.images || []).map((im: any) => ({
+      ...im,
+      url: `/static/frame-atlas/${im.src}`,
+      thumbUrl: `/static/frame-atlas/${im.thumb}`,
+    })),
+  }));
+  res.json({ ok: true, meta: atlas.meta || {}, items });
+});
+
+app.post('/api/frame-atlas/create-project', (req, res) => {
+  try {
+    const { styleId, aspect = '9:16', theme = 'obsidian-cyber', fps = 60 } = req.body || {};
+    const atlasPath = path.join(VAULT_DIR, 'frame-atlas', 'atlas.json');
+    if (!fs.existsSync(atlasPath)) {
+      return res.status(404).json({ ok: false, error: '未找到本地 Frame Atlas 图鉴' });
+    }
+    const atlas = readJsonSafe<any>(atlasPath, { items: [] });
+    const allItems: any[] = atlas.items || [];
+    const target = allItems.find((x) => String(x.id) === String(styleId));
+    if (!target) {
+      return res.status(404).json({ ok: false, error: `未找到画风编号: ${styleId}` });
+    }
+
+    const projectId = `proj_atlas_${String(target.id)}_${uuidv4().slice(0, 4)}`;
+    const projDir = path.join(PROJECTS_DIR, projectId);
+    ensureDir(path.join(projDir, 'audio'));
+    ensureDir(path.join(projDir, 'cover'));
+
+    const primaryImg = target.images?.[0]?.src
+      ? `/static/frame-atlas/${target.images[0].src}`
+      : '/static/brand/ip_bust.png';
+    const galleryUrls = [target, ...allItems.filter((x) => x.id !== target.id)]
+      .slice(0, 12)
+      .map((x) => `/static/frame-atlas/${x.images?.[0]?.thumb || x.images?.[0]?.src}`);
+
+    const mouthFiles = ['mouth_0_closed.png', 'mouth_1_slight.png', 'mouth_2_open.png', 'mouth_3_wide.png'];
+    const exprDir = path.join(VAULT_DIR, 'brand', 'expressions');
+    const exprMap: Record<string, string> = {};
+    if (fs.existsSync(exprDir)) {
+      for (const f of fs.readdirSync(exprDir)) {
+        if (f.startsWith('ip_expr_') && f.endsWith('.png')) {
+          exprMap[f.replace('ip_expr_', '').replace('.png', '')] = `/static/brand/expressions/${f}`;
+        }
+      }
+    }
+
+    const scenes = [
+      {
+        id: 's1',
+        block: 'IP23_StyleWallGrid',
+        kicker: '01 / 视觉核爆',
+        title: `这套「${target.name}」太惊艳了`,
+        subtitle: '从 Frame Atlas 32 种精选动画画风中拆解',
+        badgeText: `${target.volume} · 32 种画风`,
+        galleryUrls,
+        narration: `别再盲写提示词抽卡了！今天从32种动画画风里挑出最炸裂的一套：${target.name}！`,
+        startSec: 0,
+        durationSec: 5.5,
+        emotion: 'amazed',
+      },
+      {
+        id: 's2',
+        block: 'IP24_StyleSpotlight',
+        kicker: '02 / 核心拆解',
+        styleCode: String(target.id),
+        badgeText: `${target.category} · ${target.volume}`,
+        title: target.name,
+        subtitle: target.en,
+        mediaUrl: primaryImg,
+        mediaType: 'image',
+        palette: (target.colors || []).slice(0, 6),
+        bullets: (target.keys || []).slice(0, 3),
+        promptPreview: (target.style || '').slice(0, 120),
+        narration: `它的高级感全藏在这几个关键词：${(target.keys || []).join('、')}。${target.note || ''}`.slice(0, 68),
+        startSec: 5.5,
+        durationSec: 6.5,
+        themeOverride: 'gold-noir',
+        emotion: 'explain',
+      },
+      {
+        id: 's3',
+        block: 'IP07_StepCards',
+        kicker: '03 / 四维套用法',
+        title: '换题材不崩画风的 3 步公式',
+        bullets: [
+          '01 复制通用风格词 → 替换主体与剧情',
+          '02 喂参考图 + 画面复现词锁住质感',
+          '03 追加视频动态词与负面避坑词出片',
+        ],
+        narration: '想换题材也不崩画风？直接复制通用风格词，再配合参考图与视频动态词，一次锁死世界观。',
+        startSec: 12.0,
+        durationSec: 6.0,
+        themeOverride: 'mist-editorial',
+        emotion: 'focus',
+      },
+      {
+        id: 's4',
+        block: 'IP08_BeforeAfter',
+        kicker: '04 / 效果反差',
+        title: '盲写提示词 vs 画风志直调',
+        compare: {
+          leftTitle: 'BEFORE · 盲写抽卡',
+          leftPoints: ['堆砌8K大师级全是塑料感', '换个镜头画风直接撕裂'],
+          rightTitle: 'NOW · Frame Atlas 直调',
+          rightPoints: ['色板/材质/光影全拆解好', 'iPanStudio 60fps 一键出片'],
+        },
+        narration: '以前抽卡两小时全是塑料感，现在套用实测色板和完整提示词，一分钟做出电影级质感！',
+        startSec: 18.0,
+        durationSec: 6.0,
+        themeOverride: 'obsidian-cyber',
+        emotion: 'approve',
+      },
+      {
+        id: 's5',
+        block: 'IP16_OutroCTA',
+        kicker: '05 / 免费开源',
+        title: '画风志已装进工作台',
+        subtitle: '点赞收藏 · 下期带你拆解下一套神仙画风',
+        narration: '这套画风已经同步存进我的 iPanStudio 工作台，记得点赞收藏，你最想看哪一套？评论区告诉我！',
+        startSec: 24.0,
+        durationSec: 5.5,
+        themeOverride: 'gold-noir',
+        emotion: 'laugh',
+      },
+    ];
+
+    const storyboard = {
+      projectId,
+      title: `画风拆解：${target.name}（${target.volume} · #${target.id}）`,
+      brandName: 'iPanStudio',
+      episodeTag: `FA.${target.id}`,
+      theme,
+      aspect,
+      fps: Number(fps) || 60,
+      totalDurationSec: 29.5,
+      captionStyle: 'tiktok-bounce',
+      defaultTransition: 'smooth-slide',
+      autoSfx: true,
+      avatar: {
+        enabled: true,
+        bustUrl: '/static/brand/ip_bust.png',
+        avatarUrl: '/static/brand/ip_avatar.png',
+        fullUrl: '/static/brand/ip_full.png',
+        mouthFrames: mouthFiles.map((f) => `/static/brand/mouth/${f}`),
+        expressions: exprMap,
+        name: 'iPan AI',
+      },
+      scenes,
+      subtitles: scenes.map((s) => ({
+        text: s.title.slice(0, 16),
+        start: s.startSec,
+        end: Number((s.startSec + s.durationSec - 0.15).toFixed(2)),
+        keywords: [target.category, ...(target.keys || []).slice(0, 2)],
+      })),
+      cover: {
+        template: 'C01_ImpactBold',
+        theme: 'obsidian-cyber',
+        aspect: '16:9',
+        episodeTag: `FA.${target.id}`,
+        badge: `${target.volume} · ${target.category}`,
+        headlineTop: target.name.slice(0, 8),
+        headlineFocus: '提示词+色板全拆',
+        headlineBottom: '32种画风装进 AI 工作台 · 抄作业直用',
+        subTags: (target.keys || []).slice(0, 3),
+        showAvatar: true,
+        avatarUrl: '/brand/ip_bust.png',
+        avatarScale: 1.0,
+        brandName: 'iPanStudio',
+      },
+    };
+
+    writeJson(path.join(projDir, 'storyboard.json'), storyboard);
+    fs.writeFileSync(
+      path.join(projDir, 'script.md'),
+      `# ${storyboard.title}\n\n` + scenes.map((s) => `## ${s.kicker} ${s.title}\n${s.narration}\n`).join('\n'),
+      'utf-8'
+    );
+
+    res.json({ ok: true, projectId, storyboard });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
 });
 
 app.get('/api/agents-md', (_req, res) => {

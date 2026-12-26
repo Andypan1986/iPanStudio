@@ -76,27 +76,56 @@ function openBrowser(targetUrl, appMode = false) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+function getLatestMtimeMs(dir) {
+  if (!fs.existsSync(dir)) return 0;
+  let latest = 0;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const sub = getLatestMtimeMs(full);
+      if (sub > latest) latest = sub;
+    } else {
+      const m = fs.statSync(full).mtimeMs;
+      if (m > latest) latest = m;
+    }
+  }
+  return latest;
+}
+
 async function main() {
   const noOpen = process.argv.includes('--no-open');
+  const forceRebuild = process.argv.includes('--rebuild');
   const appMode = process.argv.includes('--app') || process.env.IPAN_CHROME_APP === '1';
   console.log('==========================================');
   console.log('  iPanStudio Workbench Launcher');
   console.log('==========================================');
 
-  if (await checkHealth()) {
+  const distIndex = path.join(ROOT, 'apps', 'web', 'dist', 'index.html');
+  const distMtime = fs.existsSync(distIndex) ? fs.statSync(distIndex).mtimeMs : 0;
+  const newestSrcMtime = Math.max(
+    getLatestMtimeMs(path.join(ROOT, 'apps', 'web', 'src')),
+    getLatestMtimeMs(path.join(ROOT, 'packages', 'remotion-engine', 'src'))
+  );
+  const needsBuild = forceRebuild || !distMtime || newestSrcMtime > distMtime;
+
+  if (!needsBuild && (await checkHealth())) {
     console.log(`[OK] Server already running at ${URL}`);
     if (!noOpen) openBrowser(URL, appMode);
     return;
   }
 
-  const distIndex = path.join(ROOT, 'apps', 'web', 'dist', 'index.html');
-  if (!fs.existsSync(distIndex)) {
-    console.log('[Build] Building web UI...');
+  if (needsBuild) {
+    console.log('[Build] Building updated web UI (detected newer source files)...');
     const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
     await new Promise((resolve, reject) => {
       const b = spawn(npmBin, ['run', 'build', '-w', 'apps/web'], { cwd: ROOT, stdio: 'inherit', shell: true });
       b.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`Web build failed (${code})`))));
     });
+    if (await checkHealth()) {
+      console.log(`[OK] Server already running at ${URL} (serving freshly built web UI)`);
+      if (!noOpen) openBrowser(URL, appMode);
+      return;
+    }
   }
 
   const cacheDir = path.join(ROOT, '.cache');

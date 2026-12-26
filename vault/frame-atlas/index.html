@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf9f6">
+<title>画风志 Frame Atlas · AI 视频审美图鉴</title>
+<meta name="description" content="Hailey 的 AI 视频审美图鉴，收录两辑 32 种画风和 33 张参考图。按媒介和辑数浏览，收藏画风，复制绘画与视频提示词。">
+<meta property="og:title" content="画风志 · AI 视频审美图鉴">
+<meta property="og:description" content="32 种画风，33 张参考图。从一张画，到一段会动的故事。">
+<meta property="og:image" content="images/216a-sm.webp">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="site.css">
+<script defer src="atlas.js?v=32b"></script><script defer src="app.js?v=32"></script>
+</head>
+<body>
+<header class="head wrap">
+<a href="./" class="logo"><img src="mark.svg" width="38" height="38" alt=""><strong>画风志</strong><span>FRAME<br>ATLAS</span></a>
+<nav><button id="home" aria-pressed="true">风格图鉴</button><button id="saved" aria-pressed="false">我的收藏 <small id="favNum">0</small></button><button id="about">关于</button></nav>
+<button id="random" class="shuffle"><i data-icon="shuffle"></i>随机探索</button>
+</header>
+<main class="wrap">
+<section class="feature" aria-label="精选画风">
+<div class="intro">
+<div class="small"><i></i> VISUAL COLLECTION　/　VOL. 01 + 02</div>
+<h1>AI 视频<br>审美图鉴<span>.</span></h1>
+<p>从造型、材质到镜头运动，拆解 32 种画风。<br>找到适合你下一个故事的视觉语言。</p>
+<a class="action" href="#browse">浏览全部画风 <i data-icon="down"></i></a>
+</div>
+<div class="spot">
+<button id="cover" aria-label="查看本期精选"><img id="featured" fetchpriority="high" width="1672" height="941" alt=""></button>
+<div class="bar"><button id="caption"></button><div class="controls"><span id="pos"></span><button id="prev" aria-label="上一幅"><i data-icon="left"></i></button><button id="next" aria-label="下一幅"><i data-icon="right"></i></button></div></div>
+</div></section>
+<section id="browse">
+<div class="heading"><h2 id="shelf">全部画风</h2><span id="count" aria-live="polite">32</span>
+<div class="tools"><label class="search"><i data-icon="search"></i><input id="query" placeholder="搜索画风、材质、关键词" aria-label="搜索画风、材质和关键词" type="search"><kbd>/</kbd></label>
+<label class="volume"><select id="vol" aria-label="选择辑数"><option value="">全部辑数</option><option value="1">Vol. 01</option><option value="2">Vol. 02</option></select><i data-icon="chev"></i></label></div></div>
+<div class="filters" id="cats" aria-label="媒介分类"></div>
+<div id="grid"></div><div id="empty" hidden></div>
+</section>
+</main>
+<footer class="wrap"><span>画风志　/　FRAME ATLAS</span><a href="https://x.com/HaileyAILabs" target="_blank" rel="noopener noreferrer">Curated by Hailey ↗</a><a href="#top" id="toplink">返回顶部 ↑</a></footer>
+<dialog id="detail" aria-labelledby="title"></dialog>
+<dialog id="zoom" aria-label="查看原图"><button class="round close" aria-label="关闭大图" data-close><i data-icon="x"></i></button><img alt=""></dialog>
+<dialog id="info" aria-labelledby="about-title"><button class="round close" data-close aria-label="关闭"><i data-icon="x"></i></button>
+<div class="small">ABOUT　/　FRAME ATLAS</div><h2 id="about-title">关于画风志</h2>
+<p>我是 Hailey。做 AI 短片时，我习惯先选画风，再想故事里的第一帧该怎么动。这里放着我整理的两辑审美图鉴。</p>
+<p>第一辑收录 13 种画风，每种有风格词、完整样片词和动态建议。第二辑收录 19 种画风，增加了画面复现与负面提示词。「欧式手绘电影」有两张参考图，切换图片时复现词也会跟着变。</p>
+<p>换题材时，复制通用风格词，再补充主体、动作和景别。想接近样片，请把参考图一起交给模型。色板仅供配色参考，生成结果会随模型和参数变化。</p>
+<p>收藏仅保存在这台设备的当前浏览器。</p>
+<a href="https://x.com/HaileyAILabs" target="_blank" rel="noopener noreferrer">@HaileyAILabs ↗</a></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>请启用 JavaScript 浏览图鉴。</noscript>
+</body></html>

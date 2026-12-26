@@ -12,7 +12,7 @@ export const BrandCenterView: React.FC<{ onNotify: (msg: string) => void }> = ({
         <div>
           <h1 className="text-lg font-black text-white tracking-tight">品牌资产与声纹中心</h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            统一管理你的专属克隆声纹、3D 口型主播形象、22 款代码动效、10 款 SFX 音效库与常驻审美记忆
+            统一管理你的专属克隆声纹、3D 口型主播形象、24 款代码动效、10 款 SFX 音效库与常驻审美记忆
           </p>
         </div>
 

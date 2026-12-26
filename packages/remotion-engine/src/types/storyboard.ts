@@ -32,7 +32,9 @@ export type MotionBlockId =
   | 'IP19_ChatBubbleAI'
   | 'IP20_TimelineMilestone'
   | 'IP21_SocialProofWall'
-  | 'IP22_FullBleedBroll';
+  | 'IP22_FullBleedBroll'
+  | 'IP23_StyleWallGrid'
+  | 'IP24_StyleSpotlight';
 
 export type TransitionId =
   | 'none'
@@ -145,6 +147,11 @@ export interface SceneItem {
   codeLines?: string[];
   mediaUrl?: string;
   mediaType?: 'image' | 'video';
+  galleryUrls?: string[];
+  palette?: string[];
+  styleCode?: string;
+  promptPreview?: string;
+  badgeText?: string;
   focusPoint?: { x: number; y: number; zoom: number; label?: string };
   showAvatar?: boolean;
   avatarShape?: AvatarShape;
@@ -296,6 +303,8 @@ export const MOTION_BLOCK_CATALOG: BlockMeta[] = [
   { id: 'IP20_TimelineMilestone', code: 'IP20', name: '发光演进时间轴', category: '爆款新积木', description: '渐变激光进度线逐节点点亮，梳理发展史与实操步骤', isPro: true },
   { id: 'IP21_SocialProofWall', code: 'IP21', name: '爆款评论与战绩墙', category: '爆款新积木', description: '多张高赞评论/数据卡片斜角悬浮入场，拉满信任背书', isPro: true },
   { id: 'IP22_FullBleedBroll', code: 'IP22', name: '电影 B-Roll 慢推运镜', category: '爆款新积木', description: '源自 MoneyPrinterTurbo：全屏高清配图/视频 Ken Burns 慢推 + 电影暗角大字', isPro: true },
+  { id: 'IP23_StyleWallGrid', code: 'IP23', name: '画风志瀑布流矩阵墙', category: '视觉核爆', description: '多列高清画风参考图交错滚动 + 扫描高光 + 倾斜撞色角标，3秒锁屏', isPro: true },
+  { id: 'IP24_StyleSpotlight', code: 'IP24', name: '编号聚光灯画风拆解卡', category: '画风拆解', description: '巨型序号角标 + Ken Burns 样图特写 + 6色实测色板 + 提示词打字机', isPro: true },
 ];
 
 export const TRANSITION_PRESETS: Array<{ id: TransitionId; name: string; desc: string }> = [
@@ -415,5 +424,18 @@ export const SCENE_TEMPLATES: SceneTemplatePreset[] = [
     autoSfx: true,
     sampleTopic: '为什么2026年顶级个人创作者都在用代码驱动视频工业化？',
     featuredBlocks: ['IP22_FullBleedBroll', 'IP12_QuoteImpact', 'IP20_TimelineMilestone', 'IP16_OutroCTA'],
+  },
+  {
+    id: 'frame-atlas-showcase',
+    name: '画风志 · 32种动画拆解',
+    badge: '爆款新模',
+    description: '12图瀑布流矩阵墙开场 + 编号聚光灯色板拆解 + 弹跳字幕 + 丝滑推拉',
+    aspect: '9:16',
+    theme: 'obsidian-cyber',
+    captionStyle: 'tiktok-bounce',
+    defaultTransition: 'smooth-slide',
+    autoSfx: true,
+    sampleTopic: '32种电影级动画画风连提示词和色板都配好了，我直接焊进了AI剪辑工作台',
+    featuredBlocks: ['IP23_StyleWallGrid', 'IP24_StyleSpotlight', 'IP06_KpiMetrics', 'IP03_FlowPipeline'],
   },
 ];

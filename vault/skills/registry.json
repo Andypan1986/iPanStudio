@@ -73,11 +73,11 @@
   },
   {
     "id": "remotion-60fps-motion-blocks",
-    "name": "Remotion 22款电影级动效积木 + 6大转场引擎",
+    "name": "Remotion 24款电影级动效积木 + 6大转场引擎",
     "category": "动效与渲染",
-    "origin": "github-distilled (Remotion Scenes / Video Shotcraft)",
-    "summary": "22款 React 弹簧动效积木（含动能暴击大字、3D真机浏览器框、AI对话气泡、发光时间轴、评论战绩墙、Ken Burns B-Roll）+ 6大电影转场",
-    "tags": ["Remotion", "22款积木", "6大转场", "60fps"]
+    "origin": "github-distilled (Remotion Scenes / Video Shotcraft / Frame Atlas)",
+    "summary": "24款 React 弹簧动效积木（含爆款吸收 IP23 画风志瀑布流矩阵墙、IP24 编号聚光灯色板卡、动能暴击大字、3D浏览器框、AI对话气泡、时间轴、评论墙、B-Roll）+ 6大电影转场",
+    "tags": ["Remotion", "24款积木", "6大转场", "60fps", "IP23", "IP24"]
   },
   {
     "id": "kinetic-bilingual-captions",
@@ -134,5 +134,13 @@
     "origin": "video2-distilled",
     "summary": "自动核查音画同步、-16 LUFS 响度、违禁词、抠图白边与平台安全区",
     "tags": ["QA质检", "广播响度", "防限流"]
+  },
+  {
+    "id": "frame-atlas-style-library",
+    "name": "画风志 Frame Atlas 审美与提示词图鉴",
+    "category": "封面与视觉",
+    "origin": "github-integrated",
+    "summary": "离线内置 Hailey 画风志 32 种动画画风、33 张参考图、6色实测色板、103 组提示词与 13 条动态建议，直通 IP23/IP24 分镜",
+    "tags": ["Frame Atlas", "32种画风", "提示词", "色板", "离线图鉴"]
   }
 ]

@@ -133,7 +133,7 @@ def _call_qwen_distill(title: str, transcript: str, pacing: Optional[Dict]) -> O
     }}
   ]
 }}
-要求：remake_scenes 生成 6~7 个完整高能镜头，block 必须从 IP01_HeroTitle, IP02_MythStrike, IP03_FlowPipeline, IP04_CompareDeck, IP05_AudioSpectrum, IP06_KpiMetrics, IP07_StepCards, IP08_BeforeAfter, IP09_CodeTerminal, IP10_ScreenFocus, IP11_PaperNote, IP12_QuoteImpact, IP13_ChartBars, IP14_ChecklistQA, IP15_SplitShowcase, IP16_OutroCTA 中挑选，做到明暗交替、节奏炸裂！"""
+要求：remake_scenes 生成 6~7 个完整高能镜头，block 必须从 IP01_HeroTitle, IP02_MythStrike, IP03_FlowPipeline, IP04_CompareDeck, IP05_AudioSpectrum, IP06_KpiMetrics, IP07_StepCards, IP08_BeforeAfter, IP09_CodeTerminal, IP10_ScreenFocus, IP11_PaperNote, IP12_QuoteImpact, IP13_ChartBars, IP14_ChecklistQA, IP15_SplitShowcase, IP16_OutroCTA, IP23_StyleWallGrid, IP24_StyleSpotlight 中挑选，做到明暗交替、节奏炸裂！"""
 
         resp = Generation.call(model=model, prompt=prompt, result_format="message")
         if resp.status_code == 200:

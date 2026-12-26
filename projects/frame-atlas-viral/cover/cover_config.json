@@ -1,0 +1,19 @@
+{
+  "template": "C01_ImpactBold",
+  "theme": "obsidian-cyber",
+  "aspect": "16:9",
+  "episodeTag": "EP.02",
+  "badge": "Frame Atlas 实装 · 60FPS",
+  "headlineTop": "32种顶级动画画风",
+  "headlineFocus": "装进我的工作台",
+  "headlineBottom": "103组提示词全开源 · 告别AI塑料感",
+  "subTags": [
+    "Frame Atlas 实装",
+    "60FPS 代码动效",
+    "抄作业直接用"
+  ],
+  "showAvatar": true,
+  "avatarUrl": "/brand/ip_bust.png",
+  "avatarScale": 1.0,
+  "brandName": "iPanStudio"
+}

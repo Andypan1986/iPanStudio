@@ -282,7 +282,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
     setBusyMsg(`正在绑定镜头素材「${file.name}」并同步归档到素材库...`);
     try {
       const res = await api.uploadSceneMedia(storyboard.projectId, file, analyzeScreenOnDrop);
-      const visualBlocks: MotionBlockId[] = ['IP10_ScreenFocus', 'IP15_SplitShowcase', 'IP18_BrowserShowcase', 'IP22_FullBleedBroll'];
+      const visualBlocks: MotionBlockId[] = ['IP10_ScreenFocus', 'IP15_SplitShowcase', 'IP18_BrowserShowcase', 'IP22_FullBleedBroll', 'IP23_StyleWallGrid', 'IP24_StyleSpotlight'];
       const patch: any = { mediaUrl: res.url, mediaType: res.mediaType };
       if (activeScene && !visualBlocks.includes(activeScene.block)) {
         patch.block = res.mediaType === 'video' ? 'IP18_BrowserShowcase' : 'IP22_FullBleedBroll';
@@ -307,7 +307,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
         aspect: storyboard.aspect,
         theme: activeScene.themeOverride || storyboard.theme,
       });
-      const visualBlocks: MotionBlockId[] = ['IP10_ScreenFocus', 'IP15_SplitShowcase', 'IP18_BrowserShowcase', 'IP22_FullBleedBroll'];
+      const visualBlocks: MotionBlockId[] = ['IP10_ScreenFocus', 'IP15_SplitShowcase', 'IP18_BrowserShowcase', 'IP22_FullBleedBroll', 'IP23_StyleWallGrid', 'IP24_StyleSpotlight'];
       const patch: any = { mediaUrl: res.url, mediaType: 'image' };
       if (!visualBlocks.includes(activeScene.block)) {
         patch.block = 'IP22_FullBleedBroll';
@@ -338,7 +338,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
         setBusyMsg(null);
       }
     } else {
-      const visualBlocks: MotionBlockId[] = ['IP10_ScreenFocus', 'IP15_SplitShowcase', 'IP18_BrowserShowcase', 'IP22_FullBleedBroll'];
+      const visualBlocks: MotionBlockId[] = ['IP10_ScreenFocus', 'IP15_SplitShowcase', 'IP18_BrowserShowcase', 'IP22_FullBleedBroll', 'IP23_StyleWallGrid', 'IP24_StyleSpotlight'];
       const patch: any = { mediaUrl: item.url, mediaType: item.type === 'video' ? 'video' : 'image' };
       if (activeScene && !visualBlocks.includes(activeScene.block)) {
         patch.block = item.type === 'video' ? 'IP18_BrowserShowcase' : 'IP22_FullBleedBroll';

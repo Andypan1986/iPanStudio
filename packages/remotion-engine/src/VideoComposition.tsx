@@ -24,6 +24,8 @@ import {
   IP14_ChecklistQA,
   IP15_SplitShowcase,
   IP16_OutroCTA,
+  IP23_StyleWallGrid,
+  IP24_StyleSpotlight,
 } from './blocks/ExtendedBlocks';
 import {
   IP17_KineticType,
@@ -57,17 +59,19 @@ const BLOCK_MAP: Record<MotionBlockId, React.FC<BlockProps>> = {
   IP20_TimelineMilestone,
   IP21_SocialProofWall,
   IP22_FullBleedBroll,
+  IP23_StyleWallGrid,
+  IP24_StyleSpotlight,
 };
 
 /** 借鉴 Video Shotcraft：按动效积木与转场类型智能匹配最佳零版权 SFX */
 function resolveAutoSfx(scene: SceneItem, idx: number, transition: TransitionId): Exclude<SfxId, 'auto' | 'none'> {
   if (idx === 0) return 'bass_drop';
-  if (scene.block === 'IP12_QuoteImpact' || scene.block === 'IP17_KineticType') return 'bass_drop';
+  if (scene.block === 'IP12_QuoteImpact' || scene.block === 'IP17_KineticType' || scene.block === 'IP23_StyleWallGrid') return 'bass_drop';
   if (scene.block === 'IP02_MythStrike' || scene.block === 'IP09_CodeTerminal') return 'glitch_hit';
   if (scene.block === 'IP06_KpiMetrics' || scene.block === 'IP13_ChartBars' || scene.block === 'IP21_SocialProofWall') return 'ding_chime';
   if (scene.block === 'IP14_ChecklistQA' || scene.block === 'IP16_OutroCTA') return 'success_chord';
   if (scene.block === 'IP19_ChatBubbleAI' || scene.block === 'IP07_StepCards') return 'pop_bubble';
-  if (transition === 'flash-cut' || scene.block === 'IP10_ScreenFocus' || scene.block === 'IP18_BrowserShowcase') return 'shutter_snap';
+  if (transition === 'flash-cut' || scene.block === 'IP10_ScreenFocus' || scene.block === 'IP18_BrowserShowcase' || scene.block === 'IP24_StyleSpotlight') return 'shutter_snap';
   if (transition === 'cross-blur' || scene.block === 'IP11_PaperNote' || scene.block === 'IP22_FullBleedBroll') return 'whoosh_soft';
   return 'whoosh_fast';
 }

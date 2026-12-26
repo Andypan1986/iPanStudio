@@ -1,5 +1,66 @@
 [
   {
+    "id": "formula_frame_atlas_32styles",
+    "source_title": "第51集 | 32 种动画画风，连提示词都给你配好了（晚川）",
+    "source_platform": "douyin",
+    "source_url": "https://www.douyin.com/video/7722900106517825123",
+    "source_metrics": {
+      "author": "晚川",
+      "followers": 5034,
+      "likes": 2767,
+      "favorites": 3389,
+      "shares": 996,
+      "comments": 247,
+      "duration_sec": 62,
+      "publish_date": "2026-12-24 15:56",
+      "favorite_to_like_ratio": 1.22,
+      "share_to_like_ratio": 0.36,
+      "search_hotspot": "frame-atlas项目地址"
+    },
+    "pacing": {
+      "duration_sec": 62,
+      "aspect": "16:9",
+      "avg_shot_length_sec": 3.5,
+      "pace_grade": "超高频爽感 + 收藏工具型双驱动"
+    },
+    "distilled": {
+      "formula_name": "多列视觉矩阵核爆 + 编号聚光灯拆解 + 巨量数字囤积 + Agent工作台升维",
+      "hook_type": "海量审美矩阵 + 极低门槛承诺（黄金3秒锁屏）",
+      "hook_template": "32种电影级动画画风，连提示词和色板都配齐了！如果把整个画风库直接焊进AI剪辑工作台呢？",
+      "why_viral": [
+        "5,034粉丝小号跑出3,389收藏（收藏赞比1.22×、分享率36%），核心在于『高审美视觉冲击 + 可抄作业工具资产』双叠加",
+        "开场直接铺4列画风矩阵墙，前3秒用视觉密度强迫观众停滑；中段用编号04聚光灯卡片制造『每张都想截屏』的贪婪感",
+        "00:24倾斜撞色角标抛出103组提示词/33张参考图巨量数字，触发评论区『求地址/求开源』与高收藏囤积本能",
+        "下半段切到『把整个画风库丢给Agent/工作台』升维反转，让内容从单纯搬运图鉴跃升为高价值AI工作流方法论"
+      ],
+      "emotion_curve": "视觉惊艳 -> 塑料感痛点 -> 审美狂喜 -> 数字震撼 -> 工作台升维 -> 收藏关注",
+      "recommended_blocks": [
+        "IP23_StyleWallGrid",
+        "IP02_MythStrike",
+        "IP24_StyleSpotlight",
+        "IP06_KpiMetrics",
+        "IP03_FlowPipeline",
+        "IP15_SplitShowcase",
+        "IP08_BeforeAfter",
+        "IP16_OutroCTA"
+      ],
+      "recommended_theme": "obsidian-cyber",
+      "cover_recipe": {
+        "template": "C01_ImpactBold",
+        "headline_top": "32种顶级动画画风",
+        "headline_focus": "装进我的工作台",
+        "headline_bottom": "103组提示词全开源 · 告别AI塑料感",
+        "badge": "Frame Atlas 实装 · 60FPS"
+      },
+      "skills_extracted": [
+        "IP23多列交错画风瀑布流矩阵墙（吸收自开场00:04 4列网格）",
+        "IP24巨型编号聚光灯+实测6色板+提示词打字机（吸收自00:13 04号卡片拆解）",
+        "暗底科技冲击 ↔ 暖纸/冷灰图鉴页明暗交替，杜绝60秒视觉疲劳",
+        "工具资源型内容强行升级为『Agent/工作台原生集成』，打出差异化记忆点"
+      ]
+    }
+  },
+  {
     "id": "formula_e420feb2",
     "source_title": "扔一段口播全自动出60fps爆款视频，我搭建的iPanStudio开源工作台",
     "source_platform": "douyin",

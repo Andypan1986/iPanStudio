@@ -1,0 +1,533 @@
+{
+  "projectId": "frame-atlas-viral",
+  "title": "32种动画画风，我直接焊进了AI剪辑工作台 · Frame Atlas 爆款反推",
+  "brandName": "iPanStudio",
+  "episodeTag": "EP.02",
+  "theme": "obsidian-cyber",
+  "aspect": "9:16",
+  "fps": 60,
+  "totalDurationSec": 60,
+  "captionStyle": "tiktok-bounce",
+  "avatar": {
+    "enabled": true,
+    "bustUrl": "/static/brand/ip_bust.png",
+    "avatarUrl": "/static/brand/ip_avatar.png",
+    "fullUrl": "/static/brand/ip_full.png",
+    "mouthFrames": [
+      "/static/brand/mouth/mouth_0_closed.png",
+      "/static/brand/mouth/mouth_1_slight.png",
+      "/static/brand/mouth/mouth_2_open.png",
+      "/static/brand/mouth/mouth_3_wide.png"
+    ],
+    "expressions": {
+      "amazed": "/static/brand/expressions/ip_expr_amazed.png",
+      "approve": "/static/brand/expressions/ip_expr_approve.png",
+      "explain": "/static/brand/expressions/ip_expr_explain.png",
+      "focus": "/static/brand/expressions/ip_expr_focus.png",
+      "laugh": "/static/brand/expressions/ip_expr_laugh.png",
+      "surprised": "/static/brand/expressions/ip_expr_surprised.png",
+      "think": "/static/brand/expressions/ip_expr_think.png",
+      "welcome": "/static/brand/expressions/ip_expr_welcome.png",
+      "wink": "/static/brand/expressions/ip_expr_wink.png"
+    },
+    "name": "iPan AI"
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "block": "IP23_StyleWallGrid",
+      "kicker": "01 / 视觉核爆",
+      "title": "32 种电影级动画画风",
+      "subtitle": "连提示词和色板都配齐了 · 焊进 AI 工作台",
+      "badgeText": "32 种画风 · 103 组提示词",
+      "galleryUrls": [
+        "/static/frame-atlas/images/101a-sm.webp",
+        "/static/frame-atlas/images/102a-sm.webp",
+        "/static/frame-atlas/images/103a-sm.webp",
+        "/static/frame-atlas/images/105a-sm.webp",
+        "/static/frame-atlas/images/108a-sm.webp",
+        "/static/frame-atlas/images/201a-sm.webp",
+        "/static/frame-atlas/images/205a-sm.webp",
+        "/static/frame-atlas/images/208a-sm.webp",
+        "/static/frame-atlas/images/211a-sm.webp",
+        "/static/frame-atlas/images/215a-sm.webp",
+        "/static/frame-atlas/images/216a-sm.webp",
+        "/static/frame-atlas/images/219b-sm.webp"
+      ],
+      "narration": "32种电影级动画画风，连提示词和色板都给你配好了！如果把整座画风库，直接焊进 AI 剪辑工作台呢？",
+      "startSec": 0,
+      "durationSec": 5,
+      "themeOverride": "obsidian-cyber",
+      "emotion": "amazed"
+    },
+    {
+      "id": "s2",
+      "block": "IP02_MythStrike",
+      "kicker": "02 / 痛点破局",
+      "title": "别再狂写 8K 大师级抽卡",
+      "subtitle": "换掉「玄学堆词」，用结构化审美词典",
+      "narration": "别再狂写 8K 大师级抽卡了，出来全是廉价塑料感，换个镜头画风直接撕裂！",
+      "startSec": 5,
+      "durationSec": 5.5,
+      "themeOverride": "crimson-viral",
+      "emotion": "focus",
+      "bullets": [
+        "狂写 8K 大师级却全是廉价塑料感",
+        "换个镜头画风与光影直接撕裂"
+      ]
+    },
+    {
+      "id": "s3",
+      "block": "IP24_StyleSpotlight",
+      "kicker": "03 / 画风拆解 01",
+      "styleCode": "01",
+      "badgeText": "手工定格 · Vol. 01",
+      "title": "手工织物布偶定格动画风",
+      "subtitle": "Handcrafted Textile Puppet Stop Motion",
+      "mediaUrl": "/static/frame-atlas/images/102a.webp",
+      "mediaType": "image",
+      "palette": [
+        "#E7B642",
+        "#168DA5",
+        "#B8542E",
+        "#586647",
+        "#F0EBE2",
+        "#77548B"
+      ],
+      "bullets": [
+        "针毡纤维",
+        "织物反差",
+        "标志性轮廓"
+      ],
+      "promptPreview": "高品质欧洲独立手工布偶定格动画电影，融合羊毛针毡雕塑、手工缝制布艺、微型服装设计与微缩摄影。角色拥有标志性发型或头饰、立体眼球、雕塑式五官、自然红晕和略微不对称的面部结构。强调蓬松羊毛、柔软毛毡、粗织棉麻、手工缝线与哑光质感的反差。鲜明",
+      "narration": "看第一套，手工织物定格风！针毡纤维和缝线直接拉满，色板全拆好了，一句话告别塑料感！",
+      "startSec": 10.5,
+      "durationSec": 6,
+      "themeOverride": "obsidian-cyber",
+      "emotion": "amazed"
+    },
+    {
+      "id": "s4",
+      "block": "IP24_StyleSpotlight",
+      "kicker": "04 / 画风拆解 02",
+      "styleCode": "02",
+      "badgeText": "绘画插画 · Vol. 02",
+      "title": "东方青蓝工笔幻想",
+      "subtitle": "Oriental Blue-Tone Fine-Line Painting",
+      "mediaUrl": "/static/frame-atlas/images/215a.webp",
+      "mediaType": "image",
+      "palette": [
+        "#536B83",
+        "#243E38",
+        "#E4D4C0",
+        "#B88B8C",
+        "#C69B75",
+        "#24272A"
+      ],
+      "bullets": [
+        "工笔衣纹",
+        "青蓝月夜",
+        "透明披纱"
+      ],
+      "promptPreview": "东方古典幻想二维手绘插画，工笔式细线与柔和水粉、细腻纸纹结合。成年仕女比例修长，窄鹅蛋脸、细长杏眼、细眉、淡粉肤色、朱红小唇，墨黑发髻以完整形体和少量细线刻画；宽袖衣袍轻盈垂坠，半透明薄纱用细亮轮廓及低不透明度色层表现。主色为低饱和雾蓝",
+      "narration": "看第二套，东方青蓝工笔！雾蓝月夜配透明披纱，这质感随手一帧就是电影海报！",
+      "startSec": 16.5,
+      "durationSec": 6,
+      "themeOverride": "gold-noir",
+      "emotion": "explain"
+    },
+    {
+      "id": "s5",
+      "block": "IP24_StyleSpotlight",
+      "kicker": "05 / 画风拆解 03",
+      "styleCode": "03",
+      "badgeText": "绘画插画 · Vol. 02",
+      "title": "逆光绘本奇幻",
+      "subtitle": "Luminous Painterly Fantasy",
+      "mediaUrl": "/static/frame-atlas/images/216a.webp",
+      "mediaType": "image",
+      "palette": [
+        "#174F64",
+        "#397A95",
+        "#EDE0C1",
+        "#F3BA70",
+        "#70894A",
+        "#B77544"
+      ],
+      "bullets": [
+        "金色逆光",
+        "羽毛笔触",
+        "尺度反差"
+      ],
+      "promptPreview": "高品质二维手绘奇幻动画电影插画，柔和有机的轮廓、简化但富有表情的人物五官；幻想生物采用夸张尺度与明确剪影，毛羽以层叠方向性笔触和边缘细丝表现，而非光滑塑胶。森林由高大树干、苔藓、枝叶、野花和溪水组成，前景微虚化，中景主体清晰，远景渐入蓝",
+      "narration": "还有第三套，逆光绘本奇幻！金色侧光配毛羽笔触，尺度反差一出来观众根本滑不走！",
+      "startSec": 22.5,
+      "durationSec": 6,
+      "themeOverride": "warm-paper",
+      "emotion": "approve"
+    },
+    {
+      "id": "s6",
+      "block": "IP06_KpiMetrics",
+      "kicker": "06 / 巨量图鉴库",
+      "title": "Frame Atlas 画风志硬核规模",
+      "subtitle": "由 @HaileyAILabs 整理开源 · 离线直调",
+      "narration": "整座 Frame Atlas 画风志，32种画风、33张高清原图、103组提示词，全部免费开源离线可用！",
+      "startSec": 28.5,
+      "durationSec": 5.5,
+      "themeOverride": "obsidian-cyber",
+      "emotion": "amazed",
+      "metrics": [
+        {
+          "label": "精选动画画风",
+          "value": "32 种",
+          "delta": "Vol.01 + Vol.02",
+          "highlight": true
+        },
+        {
+          "label": "高清参考原图",
+          "value": "33 张",
+          "delta": "含双图构图对照"
+        },
+        {
+          "label": "创作提示词组",
+          "value": "103 组",
+          "delta": "+13 条动态建议",
+          "highlight": true
+        },
+        {
+          "label": "离线开源部署",
+          "value": "0 元",
+          "delta": "断网随时可查"
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "block": "IP03_FlowPipeline",
+      "kicker": "07 / 工作台升维",
+      "title": "我把它焊进了 iPanStudio",
+      "subtitle": "不再翻网页复制粘贴 · 60fps 全链路直通",
+      "narration": "但我更狠了一步，我直接把它焊进了 iPanStudio 工作台！搜画风、选色板、插分镜、60帧直出成片！",
+      "startSec": 34,
+      "durationSec": 6.5,
+      "themeOverride": "mist-editorial",
+      "emotion": "focus",
+      "bullets": [
+        "01 搜画风按媒介筛选",
+        "02 一键复制色板与4维词",
+        "03 套入 IP23/IP24 分镜",
+        "04 60fps 渲染 + QA 质检"
+      ]
+    },
+    {
+      "id": "s8",
+      "block": "IP15_SplitShowcase",
+      "kicker": "08 / 四维提示词",
+      "title": "换题材不崩画风的四维公式",
+      "subtitle": "情绪潮玩3D · 实测示例",
+      "mediaUrl": "/static/frame-atlas/images/208a.webp",
+      "mediaType": "image",
+      "narration": "换题材怎么不崩？抄这四维词！通用风格词锁画风、复现词锁质感，再加动态词和负面词稳得离谱！",
+      "startSec": 40.5,
+      "durationSec": 7,
+      "themeOverride": "blueprint-lab",
+      "emotion": "explain",
+      "bullets": [
+        "通用风格词 → 换主体不丢味",
+        "画面复现词 → 喂图稳住质感",
+        "视频动态词 → 运镜防崩不变形",
+        "负面避坑词 → 剔除塑料感漂移"
+      ]
+    },
+    {
+      "id": "s9",
+      "block": "IP08_BeforeAfter",
+      "kicker": "09 / 效率反差",
+      "title": "盲写抽卡 vs 画风志直调",
+      "narration": "以前抽卡两小时全是垃圾废片，现在挑一套画风点一下，一分钟锁死整部大片的世界观！",
+      "startSec": 47.5,
+      "durationSec": 6.5,
+      "themeOverride": "obsidian-cyber",
+      "emotion": "approve",
+      "compare": {
+        "leftTitle": "BEFORE · 盲写抽卡 2 小时",
+        "leftPoints": [
+          "堆砌形容词全是廉价塑料感",
+          "换个镜头色彩光影直接撕裂"
+        ],
+        "rightTitle": "NOW · 1 分钟锁死世界观",
+        "rightPoints": [
+          "32 套实测色板与提示词直调",
+          "60fps 动态积木一键成片"
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "block": "IP16_OutroCTA",
+      "kicker": "10 / 开源自取",
+      "title": "画风志 + 60fps 已就绪",
+      "subtitle": "点赞收藏 · 留言编号下期单独实拍拆解",
+      "narration": "这套开源画风库和60帧工作台都整理好了，先点赞收藏防走丢，你最想先用哪一套？评论区告诉我！",
+      "startSec": 54,
+      "durationSec": 6,
+      "themeOverride": "gold-noir",
+      "emotion": "laugh"
+    }
+  ],
+  "subtitles": [
+    {
+      "text": "32种电影级动画画风",
+      "start": 0,
+      "end": 1.8,
+      "keywords": [
+        "32种",
+        "动画画风"
+      ]
+    },
+    {
+      "text": "提示词和色板全配好了",
+      "start": 1.8,
+      "end": 3.4,
+      "keywords": [
+        "提示词",
+        "色板"
+      ]
+    },
+    {
+      "text": "直接焊进AI剪辑工作台",
+      "start": 3.4,
+      "end": 4.9,
+      "keywords": [
+        "AI",
+        "工作台"
+      ]
+    },
+    {
+      "text": "别再狂写8K大师级抽卡",
+      "start": 5,
+      "end": 7.1,
+      "keywords": [
+        "8K",
+        "抽卡"
+      ]
+    },
+    {
+      "text": "出来全是廉价塑料感",
+      "start": 7.1,
+      "end": 8.8,
+      "keywords": [
+        "塑料感"
+      ]
+    },
+    {
+      "text": "换个镜头画风直接撕裂",
+      "start": 8.8,
+      "end": 10.4,
+      "keywords": [
+        "撕裂"
+      ]
+    },
+    {
+      "text": "01 手工织物定格风",
+      "start": 10.5,
+      "end": 12.6,
+      "keywords": [
+        "01",
+        "定格风"
+      ]
+    },
+    {
+      "text": "针毡纤维与缝线拉满",
+      "start": 12.6,
+      "end": 14.5,
+      "keywords": [
+        "针毡纤维"
+      ]
+    },
+    {
+      "text": "一句话告别廉价塑料感",
+      "start": 14.5,
+      "end": 16.4,
+      "keywords": [
+        "告别塑料感"
+      ]
+    },
+    {
+      "text": "02 东方青蓝工笔幻想",
+      "start": 16.5,
+      "end": 18.6,
+      "keywords": [
+        "02",
+        "工笔"
+      ]
+    },
+    {
+      "text": "雾蓝月夜配透明披纱",
+      "start": 18.6,
+      "end": 20.5,
+      "keywords": [
+        "雾蓝",
+        "披纱"
+      ]
+    },
+    {
+      "text": "随手一帧就是电影海报",
+      "start": 20.5,
+      "end": 22.4,
+      "keywords": [
+        "电影海报"
+      ]
+    },
+    {
+      "text": "03 逆光绘本奇幻",
+      "start": 22.5,
+      "end": 24.5,
+      "keywords": [
+        "03",
+        "逆光"
+      ]
+    },
+    {
+      "text": "金色侧光配毛羽笔触",
+      "start": 24.5,
+      "end": 26.5,
+      "keywords": [
+        "金色侧光"
+      ]
+    },
+    {
+      "text": "尺度反差让人滑不走",
+      "start": 26.5,
+      "end": 28.4,
+      "keywords": [
+        "滑不走"
+      ]
+    },
+    {
+      "text": "32种画风 33张高清图",
+      "start": 28.5,
+      "end": 31.1,
+      "keywords": [
+        "32种",
+        "33张"
+      ]
+    },
+    {
+      "text": "103组提示词全开源免费",
+      "start": 31.1,
+      "end": 33.9,
+      "keywords": [
+        "103组",
+        "开源免费"
+      ]
+    },
+    {
+      "text": "我直接焊进iPanStudio",
+      "start": 34,
+      "end": 36.8,
+      "keywords": [
+        "iPanStudio"
+      ]
+    },
+    {
+      "text": "搜画风选色板插分镜",
+      "start": 36.8,
+      "end": 38.6,
+      "keywords": [
+        "色板",
+        "分镜"
+      ]
+    },
+    {
+      "text": "60帧一键直出成片",
+      "start": 38.6,
+      "end": 40.4,
+      "keywords": [
+        "60帧"
+      ]
+    },
+    {
+      "text": "换题材不崩靠四维词",
+      "start": 40.5,
+      "end": 42.6,
+      "keywords": [
+        "四维词"
+      ]
+    },
+    {
+      "text": "风格词与复现词锁质感",
+      "start": 42.6,
+      "end": 45,
+      "keywords": [
+        "风格词",
+        "复现词"
+      ]
+    },
+    {
+      "text": "再加动态词和负面词",
+      "start": 45,
+      "end": 47.4,
+      "keywords": [
+        "动态词",
+        "负面词"
+      ]
+    },
+    {
+      "text": "以前抽卡两小时全是废片",
+      "start": 47.5,
+      "end": 50.6,
+      "keywords": [
+        "两小时",
+        "废片"
+      ]
+    },
+    {
+      "text": "现在1分钟锁死世界观",
+      "start": 50.6,
+      "end": 53.9,
+      "keywords": [
+        "1分钟",
+        "世界观"
+      ]
+    },
+    {
+      "text": "开源画风库已整理好",
+      "start": 54,
+      "end": 56.2,
+      "keywords": [
+        "开源"
+      ]
+    },
+    {
+      "text": "点赞收藏 评论区扣编号",
+      "start": 56.2,
+      "end": 59.6,
+      "keywords": [
+        "点赞收藏"
+      ]
+    }
+  ],
+  "cover": {
+    "template": "C01_ImpactBold",
+    "theme": "obsidian-cyber",
+    "aspect": "16:9",
+    "episodeTag": "EP.02",
+    "badge": "Frame Atlas 实装 · 60FPS",
+    "headlineTop": "32种顶级动画画风",
+    "headlineFocus": "装进我的工作台",
+    "headlineBottom": "103组提示词全开源 · 告别AI塑料感",
+    "subTags": [
+      "Frame Atlas 实装",
+      "60FPS 代码动效",
+      "抄作业直接用"
+    ],
+    "showAvatar": true,
+    "avatarUrl": "/brand/ip_bust.png",
+    "avatarScale": 1,
+    "brandName": "iPanStudio"
+  },
+  "defaultTransition": "smooth-slide",
+  "autoSfx": true
+}

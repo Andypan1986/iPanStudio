@@ -546,3 +546,435 @@ export const IP16_OutroCTA: React.FC<BlockProps> = ({ scene, theme, isPortrait, 
     </div>
   );
 };
+
+/** IP23: 画风志瀑布流矩阵墙（多列交错滚动 + 扫描高光 + 倾斜撞色角标） */
+export const IP23_StyleWallGrid: React.FC<BlockProps> = ({ scene, theme, isPortrait }) => {
+  const frame = useCurrentFrame();
+  const { fps, durationInFrames } = useVideoConfig();
+  const eTitle = useEnter(0);
+  const eBadge = spring({ frame: Math.max(0, frame - 4), fps, config: { damping: 14, stiffness: 180 } });
+
+  const urls = (scene.galleryUrls || []).slice(0, isPortrait ? 12 : 12);
+  const colCount = isPortrait ? 3 : 4;
+  const cols: string[][] = Array.from({ length: colCount }, () => []);
+  urls.forEach((u, i) => cols[i % colCount].push(u));
+
+  const cycleFrames = Math.max(12, Math.round(fps * 1.1));
+  const activeIdx = urls.length ? Math.floor(frame / cycleFrames) % urls.length : -1;
+  const progress = interpolate(frame, [0, Math.max(30, durationInFrames)], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  const gridHeight = isPortrait ? 730 : 540;
+  const cardHeight = isPortrait ? 168 : 172;
+
+  return (
+    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: isPortrait ? 18 : 18, marginBottom: isPortrait ? 150 : 0 }}>
+      {/* 顶部冲击标题 + 倾斜撞色角标 */}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: isPortrait ? 'center' : 'flex-start',
+          textAlign: isPortrait ? 'center' : 'left',
+          gap: 10,
+          opacity: eTitle,
+        }}
+      >
+        {scene.badgeText && (
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '8px 24px',
+              borderRadius: 14,
+              background: `linear-gradient(90deg, ${theme.accent}, ${theme.accentSecondary})`,
+              color: theme.accentText,
+              fontFamily: FONT_STACK_MONO,
+              fontSize: isPortrait ? 24 : 22,
+              fontWeight: 900,
+              letterSpacing: 1,
+              transform: `rotate(-3deg) scale(${interpolate(eBadge, [0, 1], [0.85, 1])})`,
+              boxShadow: `0 12px 32px ${theme.glowPrimary}`,
+            }}
+          >
+            ✦ {scene.badgeText}
+          </div>
+        )}
+        <h2
+          style={{
+            margin: 0,
+            fontFamily: FONT_STACK_DISPLAY,
+            fontSize: isPortrait ? 60 : 58,
+            fontWeight: 900,
+            lineHeight: 1.12,
+            color: theme.textPrimary,
+          }}
+        >
+          {scene.title}
+        </h2>
+        {scene.subtitle && (
+          <div
+            style={{
+              fontFamily: FONT_STACK_BODY,
+              fontSize: isPortrait ? 28 : 24,
+              fontWeight: 600,
+              color: theme.textSecondary,
+            }}
+          >
+            {scene.subtitle}
+          </div>
+        )}
+      </div>
+
+      {/* 多列交错瀑布流参考图矩阵 */}
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          height: gridHeight,
+          borderRadius: 30,
+          overflow: 'hidden',
+          padding: 12,
+          background: theme.isDark ? 'rgba(5,9,20,0.68)' : 'rgba(255,255,255,0.72)',
+          border: `1.5px solid ${theme.borderStrong}`,
+          boxShadow: theme.isDark ? '0 30px 70px rgba(0,0,0,0.55)' : '0 24px 60px rgba(15,23,42,0.12)',
+        }}
+      >
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
+            gap: 12,
+            height: '100%',
+            alignItems: 'start',
+          }}
+        >
+          {cols.map((colUrls, ci) => {
+            const dir = ci % 2 === 0 ? -1 : 1;
+            const shiftY = interpolate(progress, [0, 1], [dir * -14, dir * 14]);
+            return (
+              <div
+                key={ci}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                  transform: `translateY(${shiftY.toFixed(1)}px)`,
+                }}
+              >
+                {colUrls.map((url, ri) => {
+                  const globalIdx = ri * colCount + ci;
+                  const isActive = globalIdx === activeIdx;
+                  const cardEnter = spring({
+                    frame: Math.max(0, frame - Math.min(18, globalIdx * 2)),
+                    fps,
+                    config: { damping: 18, stiffness: 130, mass: 0.85 },
+                  });
+                  return (
+                    <div
+                      key={`${ci}-${ri}`}
+                      style={{
+                        position: 'relative',
+                        height: cardHeight,
+                        borderRadius: 18,
+                        overflow: 'hidden',
+                        border: isActive ? `3.5px solid ${theme.accent}` : `1.5px solid ${theme.border}`,
+                        transform: `scale(${interpolate(cardEnter, [0, 1], [0.9, isActive ? 1.035 : 1])})`,
+                        boxShadow: isActive ? `0 0 36px ${theme.glowPrimary}` : '0 10px 24px rgba(0,0,0,0.28)',
+                        opacity: cardEnter,
+                      }}
+                    >
+                      <Img
+                        src={url}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                        }}
+                      />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: 10,
+                          bottom: 8,
+                          padding: '2px 10px',
+                          borderRadius: 99,
+                          background: isActive ? theme.accent : 'rgba(9,13,22,0.72)',
+                          color: isActive ? theme.accentText : '#E2E8F0',
+                          fontFamily: FONT_STACK_MONO,
+                          fontSize: 16,
+                          fontWeight: 800,
+                        }}
+                      >
+                        #{String(globalIdx + 1).padStart(2, '0')}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 柔和上下渐隐边缘，营造无限矩阵纵深 */}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            background: theme.isDark
+              ? 'linear-gradient(180deg, rgba(5,9,20,0.42) 0%, transparent 9%, transparent 90%, rgba(5,9,20,0.52) 100%)'
+              : 'linear-gradient(180deg, rgba(248,250,252,0.42) 0%, transparent 9%, transparent 90%, rgba(248,250,252,0.50) 100%)',
+          }}
+        />
+      </div>
+    </div>
+  );
+};
+
+/** IP24: 编号聚光灯画风拆解卡（巨型序号 + Ken Burns 特写 + 6色实测色板 + 提示词打字机） */
+export const IP24_StyleSpotlight: React.FC<BlockProps> = ({ scene, theme, isPortrait }) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const eHeader = useEnter(0);
+  const eCard = useEnter(6);
+  const eMeta = useEnter(14);
+
+  const zoom = interpolate(frame, [0, Math.max(40, durationInFrames)], [1.0, 1.075], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const panX = interpolate(frame, [0, Math.max(40, durationInFrames)], [0, -14], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  const palette = (scene.palette || []).slice(0, 6);
+  const bullets = (scene.bullets || []).slice(0, 4);
+  const promptText = scene.promptPreview || '';
+  const revealChars = Math.min(
+    promptText.length,
+    Math.floor(interpolate(frame, [10, Math.max(25, Math.min(durationInFrames - 20, 160))], [0, promptText.length], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    }))
+  );
+  const cursorVisible = Math.floor(frame / 18) % 2 === 0;
+
+  const HeaderBlock = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 20, opacity: eHeader }}>
+      <div
+        style={{
+          fontFamily: FONT_STACK_MONO,
+          fontSize: isPortrait ? 92 : 96,
+          fontWeight: 900,
+          lineHeight: 0.9,
+          color: theme.accent,
+          textShadow: `0 0 36px ${theme.glowPrimary}`,
+          flexShrink: 0,
+        }}
+      >
+        {scene.styleCode || '01'}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+        {scene.badgeText && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span
+              style={{
+                padding: '3px 14px',
+                borderRadius: 99,
+                background: `${theme.accent}26`,
+                border: `1.5px solid ${theme.accent}`,
+                color: theme.accent,
+                fontFamily: FONT_STACK_MONO,
+                fontSize: 19,
+                fontWeight: 800,
+              }}
+            >
+              {scene.badgeText}
+            </span>
+          </div>
+        )}
+        <h2
+          style={{
+            margin: 0,
+            fontFamily: FONT_STACK_DISPLAY,
+            fontSize: isPortrait ? 48 : 48,
+            fontWeight: 900,
+            lineHeight: 1.12,
+            color: theme.textPrimary,
+          }}
+        >
+          {scene.title}
+        </h2>
+        {scene.subtitle && (
+          <div style={{ fontFamily: FONT_STACK_BODY, fontSize: isPortrait ? 23 : 22, fontWeight: 600, color: theme.textSecondary }}>
+            {scene.subtitle}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const ImageStage = (
+    <div
+      style={{
+        ...cardStyle(theme, true),
+        height: isPortrait ? 430 : 520,
+        overflow: 'hidden',
+        position: 'relative',
+        border: `2.5px solid ${theme.accent}`,
+        boxShadow: `0 24px 64px rgba(0,0,0,0.48), 0 0 42px ${theme.glowPrimary}`,
+        opacity: eCard,
+      }}
+    >
+      {scene.mediaUrl ? (
+        <Img
+          src={scene.mediaUrl}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            transform: `scale(${zoom.toFixed(4)}) translateX(${panX.toFixed(1)}px)`,
+          }}
+        />
+      ) : (
+        <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: theme.textMuted }}>
+          请从画风志选择一张参考样图
+        </div>
+      )}
+      <div
+        style={{
+          position: 'absolute',
+          left: 18,
+          top: 18,
+          padding: '6px 16px',
+          borderRadius: 99,
+          background: 'rgba(9,13,22,0.78)',
+          border: '1px solid rgba(255,255,255,0.2)',
+          color: '#F8FAFC',
+          fontFamily: FONT_STACK_MONO,
+          fontSize: 18,
+          fontWeight: 800,
+        }}
+      >
+        FRAME ATLAS · REFERENCE
+      </div>
+    </div>
+  );
+
+  const PaletteAndPrompt = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: isPortrait ? 14 : 18, opacity: eMeta }}>
+      {palette.length > 0 && (
+        <div
+          style={{
+            ...cardStyle(theme),
+            padding: isPortrait ? '13px 18px' : '16px 20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div style={{ fontFamily: FONT_STACK_MONO, fontSize: 17, fontWeight: 800, color: theme.textMuted, letterSpacing: 1.5 }}>
+            COLOR PALETTE // 实测色板
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(6, palette.length)}, minmax(0, 1fr))`, gap: 10 }}>
+            {palette.map((hex, i) => (
+              <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+                <div
+                  style={{
+                    width: '100%',
+                    height: isPortrait ? 38 : 44,
+                    borderRadius: 10,
+                    background: hex,
+                    border: '1.5px solid rgba(255,255,255,0.22)',
+                    boxShadow: '0 6px 16px rgba(0,0,0,0.25)',
+                  }}
+                />
+                <span style={{ fontFamily: FONT_STACK_MONO, fontSize: 16, fontWeight: 700, color: theme.textSecondary }}>
+                  {hex.toUpperCase()}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {bullets.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          {bullets.map((b, i) => (
+            <div
+              key={i}
+              style={{
+                padding: isPortrait ? '8px 18px' : '10px 20px',
+                borderRadius: 99,
+                background: theme.surfaceElevated,
+                border: `1.5px solid ${theme.borderStrong}`,
+                fontFamily: FONT_STACK_BODY,
+                fontSize: isPortrait ? 22 : 24,
+                fontWeight: 800,
+                color: theme.textPrimary,
+              }}
+            >
+              ◆ {b}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {promptText && (
+        <div
+          style={{
+            ...cardStyle(theme, true),
+            padding: isPortrait ? '14px 20px' : '18px 24px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            borderLeft: `5px solid ${theme.accent}`,
+          }}
+        >
+          <div style={{ fontFamily: FONT_STACK_MONO, fontSize: 17, fontWeight: 800, color: theme.accent, letterSpacing: 1.4 }}>
+            PROMPT // 通用风格词 · 一键复制
+          </div>
+          <div
+            style={{
+              fontFamily: FONT_STACK_MONO,
+              fontSize: isPortrait ? 20 : 21,
+              lineHeight: 1.48,
+              color: theme.textPrimary,
+              fontWeight: 600,
+              minHeight: isPortrait ? 84 : 112,
+              wordBreak: 'break-word',
+            }}
+          >
+            {promptText.slice(0, revealChars)}
+            <span style={{ opacity: cursorVisible ? 1 : 0, color: theme.accent }}>▌</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  if (isPortrait) {
+    return (
+      <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 155 }}>
+        {HeaderBlock}
+        {ImageStage}
+        {PaletteAndPrompt}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1.15fr 0.85fr', gap: 34, alignItems: 'center' }}>
+      {ImageStage}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+        {HeaderBlock}
+        {PaletteAndPrompt}
+      </div>
+    </div>
+  );
+};
