@@ -24,27 +24,27 @@ export const BrandChrome: React.FC<{
       <div
         style={{
           position: 'absolute',
-          top: -120 + driftY,
-          left: -100 + driftX,
-          width: isPortrait ? 620 : 760,
-          height: isPortrait ? 620 : 760,
+          top: -240 + driftY,
+          left: -220 + driftX,
+          width: isPortrait ? 860 : 1020,
+          height: isPortrait ? 860 : 1020,
           borderRadius: '50%',
-          background: theme.glowPrimary,
-          filter: 'blur(140px)',
-          opacity: 0.45,
+          background: `radial-gradient(circle, ${theme.glowPrimary} 0%, transparent 68%)`,
+          opacity: 0.72,
+          pointerEvents: 'none',
         }}
       />
       <div
         style={{
           position: 'absolute',
-          bottom: -140 - driftY,
-          right: -120 - driftX,
-          width: isPortrait ? 560 : 680,
-          height: isPortrait ? 560 : 680,
+          bottom: -260 - driftY,
+          right: -240 - driftX,
+          width: isPortrait ? 820 : 960,
+          height: isPortrait ? 820 : 960,
           borderRadius: '50%',
-          background: theme.glowSecondary,
-          filter: 'blur(150px)',
-          opacity: 0.35,
+          background: `radial-gradient(circle, ${theme.glowSecondary} 0%, transparent 68%)`,
+          opacity: 0.62,
+          pointerEvents: 'none',
         }}
       />
 
@@ -466,6 +466,7 @@ export const DynamicCaptions: React.FC<{
                   borderRadius: 12,
                   transform: isActive ? `scale(${(1 + bounce * 0.16).toFixed(3)}) translateY(${(-bounce * 4).toFixed(1)}px)` : 'scale(1)',
                   boxShadow: isActive ? '0 8px 24px rgba(250,204,21,0.55)' : 'none',
+                  textShadow: isActive ? 'none' : undefined,
                   fontWeight: 900,
                 }}
               >
@@ -518,6 +519,7 @@ export const DynamicCaptions: React.FC<{
             padding: '2px 8px',
             borderRadius: 8,
             margin: '0 2px',
+            textShadow: isTikTok ? 'none' : undefined,
             fontWeight: 900,
           }}
         >

@@ -163,6 +163,7 @@ async function main() {
         id: 'iPanCover',
         inputProps: { config },
         browserExecutable,
+        timeoutInMilliseconds: 60000,
       });
 
       await renderStill({
@@ -172,6 +173,7 @@ async function main() {
         inputProps: { config },
         imageFormat: 'png',
         browserExecutable,
+        timeoutInMilliseconds: 60000,
       });
       console.log(JSON.stringify({ ok: true, mode: 'cover', output: outPath, width: comp.width, height: comp.height }));
     } else {
@@ -182,9 +184,22 @@ async function main() {
       if (args.aspect) sb.aspect = args.aspect;
       if (args.fps) sb.fps = parseInt(args.fps, 10);
 
+      const sbDir = path.dirname(sbPath);
+      const resolveExisting = (...candidates) => {
+        for (const c of candidates) {
+          if (!c) continue;
+          if (fs.existsSync(c)) return c;
+          const rel = path.resolve(REPO_ROOT, c);
+          if (fs.existsSync(rel)) return rel;
+        }
+        return null;
+      };
+
       // 加载真实 60fps RMS、连续平滑口型开合度、8音素 Viseme 与自然眨眼曲线
-      if (sb.audio?.rmsPath && fs.existsSync(sb.audio.rmsPath)) {
-        const rmsJson = JSON.parse(fs.readFileSync(sb.audio.rmsPath, 'utf-8'));
+      const resolvedRms = resolveExisting(sb.audio?.rmsPath, path.join(sbDir, 'audio', 'rms_envelope.json'));
+      if (resolvedRms) {
+        const rmsJson = JSON.parse(fs.readFileSync(resolvedRms, 'utf-8'));
+        sb.audio = sb.audio || {};
         sb.audio.rmsData = rmsJson.rms || [];
         sb.audio.mouthData = rmsJson.mouth || [];
         sb.audio.mouthOpenData = rmsJson.mouth_open || [];
@@ -192,8 +207,15 @@ async function main() {
         sb.audio.visemeData = rmsJson.visemes || [];
         sb.audio.blinkData = rmsJson.blink || [];
       }
-      if (sb.audio?.masterPath && fs.existsSync(sb.audio.masterPath)) {
-        sb.audio.masterUrl = rewriteAssetUrl(sb.audio.masterPath, baseUrl);
+      const resolvedMaster = resolveExisting(
+        sb.audio?.masterPath,
+        sb.audio?.masterMp3Path,
+        path.join(sbDir, 'audio', 'master.wav'),
+        path.join(sbDir, 'audio', 'master.mp3')
+      );
+      if (resolvedMaster) {
+        sb.audio = sb.audio || {};
+        sb.audio.masterUrl = rewriteAssetUrl(resolvedMaster, baseUrl);
       } else if (sb.audio?.masterUrl) {
         sb.audio.masterUrl = rewriteAssetUrl(sb.audio.masterUrl, baseUrl);
       }
@@ -261,6 +283,7 @@ async function main() {
         id: 'iPanVideo',
         inputProps: { storyboard: sb },
         browserExecutable,
+        timeoutInMilliseconds: 60000,
       });
 
       if (mode === 'still') {
@@ -275,6 +298,7 @@ async function main() {
           imageFormat: isPng ? 'png' : 'jpeg',
           ...(isPng ? {} : { jpegQuality: 90 }),
           browserExecutable,
+          timeoutInMilliseconds: 60000,
         });
         console.log(
           JSON.stringify({
@@ -288,6 +312,15 @@ async function main() {
         );
       } else {
         const concurrency = parseInt(args.concurrency || process.env.IPAN_RENDER_CONCURRENCY || '2', 10);
+        let frameRange = null;
+        if (args['frame-range']) {
+          const [sStr, eStr] = String(args['frame-range']).split('-');
+          const sFrame = Math.max(0, parseInt(sStr, 10));
+          const eFrame = Math.min(comp.durationInFrames - 1, parseInt(eStr, 10));
+          if (!Number.isNaN(sFrame) && !Number.isNaN(eFrame) && eFrame >= sFrame) {
+            frameRange = [sFrame, eFrame];
+          }
+        }
         let lastPct = -1;
         await renderMedia({
           composition: comp,
@@ -300,6 +333,8 @@ async function main() {
           crf: 18,
           pixelFormat: 'yuv420p',
           browserExecutable,
+          timeoutInMilliseconds: 60000,
+          ...(frameRange ? { frameRange } : {}),
           onProgress: ({ progress }) => {
             const pct = Math.round(progress * 100);
             if (pct !== lastPct && pct % 10 === 0) {
@@ -317,6 +352,7 @@ async function main() {
             height: comp.height,
             fps: comp.fps,
             durationSec: Number((comp.durationInFrames / comp.fps).toFixed(2)),
+            ...(frameRange ? { frameRange } : {}),
           })
         );
       }

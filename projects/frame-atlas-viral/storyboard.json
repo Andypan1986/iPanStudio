@@ -6,7 +6,7 @@
   "theme": "obsidian-cyber",
   "aspect": "9:16",
   "fps": 60,
-  "totalDurationSec": 60,
+  "totalDurationSec": 68.45,
   "captionStyle": "tiktok-bounce",
   "avatar": {
     "enabled": true,
@@ -54,9 +54,9 @@
         "/static/frame-atlas/images/216a-sm.webp",
         "/static/frame-atlas/images/219b-sm.webp"
       ],
-      "narration": "32种电影级动画画风，连提示词和色板都给你配好了！如果把整座画风库，直接焊进 AI 剪辑工作台呢？",
-      "startSec": 0,
-      "durationSec": 5,
+      "narration": "32种电影级动画画风，连提示词和色板都配齐了！如果直接焊进 AI 工作台呢？",
+      "startSec": 0.0,
+      "durationSec": 7.3167,
       "themeOverride": "obsidian-cyber",
       "emotion": "amazed"
     },
@@ -66,9 +66,9 @@
       "kicker": "02 / 痛点破局",
       "title": "别再狂写 8K 大师级抽卡",
       "subtitle": "换掉「玄学堆词」，用结构化审美词典",
-      "narration": "别再狂写 8K 大师级抽卡了，出来全是廉价塑料感，换个镜头画风直接撕裂！",
-      "startSec": 5,
-      "durationSec": 5.5,
+      "narration": "别再狂写 8K 大师级抽卡了，全是廉价塑料感，换个镜头直接撕裂！",
+      "startSec": 7.3167,
+      "durationSec": 6.5,
       "themeOverride": "crimson-viral",
       "emotion": "focus",
       "bullets": [
@@ -100,9 +100,9 @@
         "标志性轮廓"
       ],
       "promptPreview": "高品质欧洲独立手工布偶定格动画电影，融合羊毛针毡雕塑、手工缝制布艺、微型服装设计与微缩摄影。角色拥有标志性发型或头饰、立体眼球、雕塑式五官、自然红晕和略微不对称的面部结构。强调蓬松羊毛、柔软毛毡、粗织棉麻、手工缝线与哑光质感的反差。鲜明",
-      "narration": "看第一套，手工织物定格风！针毡纤维和缝线直接拉满，色板全拆好了，一句话告别塑料感！",
-      "startSec": 10.5,
-      "durationSec": 6,
+      "narration": "第一套，手工织物定格风！针毡纤维拉满，色板全拆好，告别塑料感！",
+      "startSec": 13.8167,
+      "durationSec": 6.6333,
       "themeOverride": "obsidian-cyber",
       "emotion": "amazed"
     },
@@ -130,9 +130,9 @@
         "透明披纱"
       ],
       "promptPreview": "东方古典幻想二维手绘插画，工笔式细线与柔和水粉、细腻纸纹结合。成年仕女比例修长，窄鹅蛋脸、细长杏眼、细眉、淡粉肤色、朱红小唇，墨黑发髻以完整形体和少量细线刻画；宽袖衣袍轻盈垂坠，半透明薄纱用细亮轮廓及低不透明度色层表现。主色为低饱和雾蓝",
-      "narration": "看第二套，东方青蓝工笔！雾蓝月夜配透明披纱，这质感随手一帧就是电影海报！",
-      "startSec": 16.5,
-      "durationSec": 6,
+      "narration": "第二套，东方青蓝工笔！雾蓝月夜配透明披纱，随手一帧就是海报！",
+      "startSec": 20.45,
+      "durationSec": 6.3,
       "themeOverride": "gold-noir",
       "emotion": "explain"
     },
@@ -160,9 +160,9 @@
         "尺度反差"
       ],
       "promptPreview": "高品质二维手绘奇幻动画电影插画，柔和有机的轮廓、简化但富有表情的人物五官；幻想生物采用夸张尺度与明确剪影，毛羽以层叠方向性笔触和边缘细丝表现，而非光滑塑胶。森林由高大树干、苔藓、枝叶、野花和溪水组成，前景微虚化，中景主体清晰，远景渐入蓝",
-      "narration": "还有第三套，逆光绘本奇幻！金色侧光配毛羽笔触，尺度反差一出来观众根本滑不走！",
-      "startSec": 22.5,
-      "durationSec": 6,
+      "narration": "第三套，逆光绘本奇幻！金色侧光配毛羽笔触，尺度反差让人滑不走！",
+      "startSec": 26.75,
+      "durationSec": 7.0167,
       "themeOverride": "warm-paper",
       "emotion": "approve"
     },
@@ -172,9 +172,9 @@
       "kicker": "06 / 巨量图鉴库",
       "title": "Frame Atlas 画风志硬核规模",
       "subtitle": "由 @HaileyAILabs 整理开源 · 离线直调",
-      "narration": "整座 Frame Atlas 画风志，32种画风、33张高清原图、103组提示词，全部免费开源离线可用！",
-      "startSec": 28.5,
-      "durationSec": 5.5,
+      "narration": "整座 Frame Atlas 画风志，32种画风、33张原图、103组提示词，全部开源免费！",
+      "startSec": 33.7667,
+      "durationSec": 7.3667,
       "themeOverride": "obsidian-cyber",
       "emotion": "amazed",
       "metrics": [
@@ -208,9 +208,9 @@
       "kicker": "07 / 工作台升维",
       "title": "我把它焊进了 iPanStudio",
       "subtitle": "不再翻网页复制粘贴 · 60fps 全链路直通",
-      "narration": "但我更狠了一步，我直接把它焊进了 iPanStudio 工作台！搜画风、选色板、插分镜、60帧直出成片！",
-      "startSec": 34,
-      "durationSec": 6.5,
+      "narration": "我直接焊进 iPanStudio！搜画风、选色板、插分镜，60帧一键成片！",
+      "startSec": 41.1333,
+      "durationSec": 7.1833,
       "themeOverride": "mist-editorial",
       "emotion": "focus",
       "bullets": [
@@ -228,9 +228,9 @@
       "subtitle": "情绪潮玩3D · 实测示例",
       "mediaUrl": "/static/frame-atlas/images/208a.webp",
       "mediaType": "image",
-      "narration": "换题材怎么不崩？抄这四维词！通用风格词锁画风、复现词锁质感，再加动态词和负面词稳得离谱！",
-      "startSec": 40.5,
-      "durationSec": 7,
+      "narration": "换题材不崩靠四维词！风格词锁画风，复现词锁质感，动态和负面词防崩！",
+      "startSec": 48.3167,
+      "durationSec": 7.6,
       "themeOverride": "blueprint-lab",
       "emotion": "explain",
       "bullets": [
@@ -245,9 +245,9 @@
       "block": "IP08_BeforeAfter",
       "kicker": "09 / 效率反差",
       "title": "盲写抽卡 vs 画风志直调",
-      "narration": "以前抽卡两小时全是垃圾废片，现在挑一套画风点一下，一分钟锁死整部大片的世界观！",
-      "startSec": 47.5,
-      "durationSec": 6.5,
+      "narration": "以前抽卡两小时全是废片，现在挑一套画风，一分钟锁死大片世界观！",
+      "startSec": 55.9167,
+      "durationSec": 6.2833,
       "themeOverride": "obsidian-cyber",
       "emotion": "approve",
       "compare": {
@@ -269,9 +269,9 @@
       "kicker": "10 / 开源自取",
       "title": "画风志 + 60fps 已就绪",
       "subtitle": "点赞收藏 · 留言编号下期单独实拍拆解",
-      "narration": "这套开源画风库和60帧工作台都整理好了，先点赞收藏防走丢，你最想先用哪一套？评论区告诉我！",
-      "startSec": 54,
-      "durationSec": 6,
+      "narration": "开源画风库和60帧已备好，先点赞收藏防走丢，评论区扣你最爱的编号！",
+      "startSec": 62.2,
+      "durationSec": 6.25,
       "themeOverride": "gold-noir",
       "emotion": "laugh"
     }
@@ -279,233 +279,1145 @@
   "subtitles": [
     {
       "text": "32种电影级动画画风",
-      "start": 0,
-      "end": 1.8,
+      "start": 0.0939,
+      "end": 1.8263,
       "keywords": [
         "32种",
-        "动画画风"
+        "画风"
+      ],
+      "words": [
+        {
+          "text": "32",
+          "start": 0.0939,
+          "end": 0.5873
+        },
+        {
+          "text": "种",
+          "start": 0.5873,
+          "end": 0.7298
+        },
+        {
+          "text": "电影级",
+          "start": 0.7518,
+          "end": 1.1684
+        },
+        {
+          "text": "动画",
+          "start": 1.1903,
+          "end": 1.3877
+        },
+        {
+          "text": "画风",
+          "start": 1.3987,
+          "end": 1.8263
+        }
       ]
     },
     {
-      "text": "提示词和色板全配好了",
-      "start": 1.8,
-      "end": 3.4,
+      "text": "连提示词和色板都配齐了",
+      "start": 2.0895,
+      "end": 3.9645,
       "keywords": [
         "提示词",
         "色板"
+      ],
+      "words": [
+        {
+          "text": "连",
+          "start": 2.0895,
+          "end": 2.2539
+        },
+        {
+          "text": "提示",
+          "start": 2.2649,
+          "end": 2.5829
+        },
+        {
+          "text": "词",
+          "start": 2.5829,
+          "end": 2.8899
+        },
+        {
+          "text": "和",
+          "start": 2.9118,
+          "end": 3.0434
+        },
+        {
+          "text": "色板",
+          "start": 3.0544,
+          "end": 3.3614
+        },
+        {
+          "text": "都",
+          "start": 3.3833,
+          "end": 3.4491
+        },
+        {
+          "text": "配",
+          "start": 3.4601,
+          "end": 3.6026
+        },
+        {
+          "text": "齐",
+          "start": 3.6026,
+          "end": 3.789
+        },
+        {
+          "text": "了",
+          "start": 3.789,
+          "end": 3.9645
+        }
       ]
     },
     {
-      "text": "直接焊进AI剪辑工作台",
-      "start": 3.4,
-      "end": 4.9,
+      "text": "如果直接焊进AI工作台呢",
+      "start": 4.4517,
+      "end": 6.3597,
       "keywords": [
-        "AI",
-        "工作台"
+        "AI"
+      ],
+      "words": [
+        {
+          "text": "如果",
+          "start": 4.4517,
+          "end": 4.704
+        },
+        {
+          "text": "直接",
+          "start": 4.7259,
+          "end": 4.9342
+        },
+        {
+          "text": "焊进",
+          "start": 4.9452,
+          "end": 5.3509
+        },
+        {
+          "text": "AI",
+          "start": 5.3509,
+          "end": 5.7237
+        },
+        {
+          "text": "工作台",
+          "start": 5.7347,
+          "end": 6.1623
+        },
+        {
+          "text": "呢",
+          "start": 6.1623,
+          "end": 6.3597
+        }
       ]
     },
     {
-      "text": "别再狂写8K大师级抽卡",
-      "start": 5,
-      "end": 7.1,
+      "text": "别再狂写8K大师级抽卡了",
+      "start": 7.4106,
+      "end": 9.6803,
       "keywords": [
-        "8K",
-        "抽卡"
+        "8K"
+      ],
+      "words": [
+        {
+          "text": "别",
+          "start": 7.4106,
+          "end": 7.586
+        },
+        {
+          "text": "再",
+          "start": 7.586,
+          "end": 7.6957
+        },
+        {
+          "text": "狂",
+          "start": 7.7066,
+          "end": 7.893
+        },
+        {
+          "text": "写",
+          "start": 7.893,
+          "end": 8.0246
+        },
+        {
+          "text": "8K",
+          "start": 8.0465,
+          "end": 8.3426
+        },
+        {
+          "text": "大师级",
+          "start": 8.3535,
+          "end": 8.9457
+        },
+        {
+          "text": "抽卡",
+          "start": 9.0443,
+          "end": 9.5049
+        },
+        {
+          "text": "了",
+          "start": 9.5049,
+          "end": 9.6803
+        }
       ]
     },
     {
-      "text": "出来全是廉价塑料感",
-      "start": 7.1,
-      "end": 8.8,
-      "keywords": [
-        "塑料感"
+      "text": "全是廉价塑料感",
+      "start": 9.9764,
+      "end": 11.2044,
+      "keywords": [],
+      "words": [
+        {
+          "text": "全",
+          "start": 9.9764,
+          "end": 10.2943
+        },
+        {
+          "text": "是",
+          "start": 10.2943,
+          "end": 10.415
+        },
+        {
+          "text": "廉价",
+          "start": 10.4369,
+          "end": 10.7
+        },
+        {
+          "text": "塑料感",
+          "start": 10.711,
+          "end": 11.2044
+        }
       ]
     },
     {
-      "text": "换个镜头画风直接撕裂",
-      "start": 8.8,
-      "end": 10.4,
-      "keywords": [
-        "撕裂"
+      "text": "换个镜头直接撕裂",
+      "start": 11.4457,
+      "end": 12.8601,
+      "keywords": [],
+      "words": [
+        {
+          "text": "换",
+          "start": 11.4457,
+          "end": 11.6759
+        },
+        {
+          "text": "个",
+          "start": 11.6759,
+          "end": 11.7417
+        },
+        {
+          "text": "镜头",
+          "start": 11.7527,
+          "end": 12.1364
+        },
+        {
+          "text": "直接",
+          "start": 12.1584,
+          "end": 12.4983
+        },
+        {
+          "text": "撕裂",
+          "start": 12.5092,
+          "end": 12.8601
+        }
       ]
     },
     {
-      "text": "01 手工织物定格风",
-      "start": 10.5,
-      "end": 12.6,
-      "keywords": [
-        "01",
-        "定格风"
+      "text": "第一套手工织物定格风",
+      "start": 13.9106,
+      "end": 15.6759,
+      "keywords": [],
+      "words": [
+        {
+          "text": "第一",
+          "start": 13.9106,
+          "end": 14.086
+        },
+        {
+          "text": "套",
+          "start": 14.086,
+          "end": 14.3601
+        },
+        {
+          "text": "手工",
+          "start": 14.6781,
+          "end": 15.0509
+        },
+        {
+          "text": "织物",
+          "start": 15.0619,
+          "end": 15.2592
+        },
+        {
+          "text": "定格",
+          "start": 15.2812,
+          "end": 15.4785
+        },
+        {
+          "text": "风",
+          "start": 15.4785,
+          "end": 15.6759
+        }
       ]
     },
     {
-      "text": "针毡纤维与缝线拉满",
-      "start": 12.6,
-      "end": 14.5,
-      "keywords": [
-        "针毡纤维"
+      "text": "针毡纤维拉满",
+      "start": 16.1632,
+      "end": 17.2707,
+      "keywords": [],
+      "words": [
+        {
+          "text": "针毡",
+          "start": 16.1632,
+          "end": 16.6566
+        },
+        {
+          "text": "纤维拉",
+          "start": 16.6676,
+          "end": 17.0623
+        },
+        {
+          "text": "满",
+          "start": 17.0623,
+          "end": 17.2707
+        }
       ]
     },
     {
-      "text": "一句话告别廉价塑料感",
-      "start": 14.5,
-      "end": 16.4,
+      "text": "色板全拆好",
+      "start": 17.6106,
+      "end": 18.5207,
       "keywords": [
-        "告别塑料感"
+        "色板"
+      ],
+      "words": [
+        {
+          "text": "色板",
+          "start": 17.6106,
+          "end": 18.0053
+        },
+        {
+          "text": "全",
+          "start": 18.0053,
+          "end": 18.1369
+        },
+        {
+          "text": "拆好",
+          "start": 18.1369,
+          "end": 18.5207
+        }
       ]
     },
     {
-      "text": "02 东方青蓝工笔幻想",
-      "start": 16.5,
-      "end": 18.6,
-      "keywords": [
-        "02",
-        "工笔"
+      "text": "告别塑料感",
+      "start": 18.7509,
+      "end": 19.4855,
+      "keywords": [],
+      "words": [
+        {
+          "text": "告别",
+          "start": 18.7509,
+          "end": 19.036
+        },
+        {
+          "text": "塑料感",
+          "start": 19.0469,
+          "end": 19.4855
+        }
+      ]
+    },
+    {
+      "text": "第二套东方青蓝工笔",
+      "start": 20.5439,
+      "end": 22.2544,
+      "keywords": [],
+      "words": [
+        {
+          "text": "第二",
+          "start": 20.5439,
+          "end": 20.7522
+        },
+        {
+          "text": "套",
+          "start": 20.7522,
+          "end": 21.0482
+        },
+        {
+          "text": "东方",
+          "start": 21.3333,
+          "end": 21.6623
+        },
+        {
+          "text": "青蓝",
+          "start": 21.6732,
+          "end": 21.9364
+        },
+        {
+          "text": "工笔",
+          "start": 21.9474,
+          "end": 22.2544
+        }
       ]
     },
     {
       "text": "雾蓝月夜配透明披纱",
-      "start": 18.6,
-      "end": 20.5,
-      "keywords": [
-        "雾蓝",
-        "披纱"
+      "start": 22.7526,
+      "end": 24.189,
+      "keywords": [],
+      "words": [
+        {
+          "text": "雾蓝",
+          "start": 22.7526,
+          "end": 23.0706
+        },
+        {
+          "text": "月夜",
+          "start": 23.0816,
+          "end": 23.3557
+        },
+        {
+          "text": "配",
+          "start": 23.3557,
+          "end": 23.4982
+        },
+        {
+          "text": "透明",
+          "start": 23.5092,
+          "end": 23.7724
+        },
+        {
+          "text": "披纱",
+          "start": 23.7833,
+          "end": 24.189
+        }
       ]
     },
     {
-      "text": "随手一帧就是电影海报",
-      "start": 20.5,
-      "end": 22.4,
-      "keywords": [
-        "电影海报"
+      "text": "随手一帧就是海报",
+      "start": 24.507,
+      "end": 25.7899,
+      "keywords": [],
+      "words": [
+        {
+          "text": "随手",
+          "start": 24.507,
+          "end": 24.9127
+        },
+        {
+          "text": "一",
+          "start": 24.9237,
+          "end": 25.0443
+        },
+        {
+          "text": "帧",
+          "start": 25.0443,
+          "end": 25.2197
+        },
+        {
+          "text": "就",
+          "start": 25.2417,
+          "end": 25.3513
+        },
+        {
+          "text": "是",
+          "start": 25.3513,
+          "end": 25.4171
+        },
+        {
+          "text": "海报",
+          "start": 25.4281,
+          "end": 25.7899
+        }
       ]
     },
     {
-      "text": "03 逆光绘本奇幻",
-      "start": 22.5,
-      "end": 24.5,
-      "keywords": [
-        "03",
-        "逆光"
+      "text": "第三套逆光绘本奇幻",
+      "start": 26.8439,
+      "end": 28.7189,
+      "keywords": [],
+      "words": [
+        {
+          "text": "第三",
+          "start": 26.8439,
+          "end": 27.129
+        },
+        {
+          "text": "套",
+          "start": 27.129,
+          "end": 27.3921
+        },
+        {
+          "text": "逆光绘",
+          "start": 27.6772,
+          "end": 28.1597
+        },
+        {
+          "text": "本",
+          "start": 28.1706,
+          "end": 28.3241
+        },
+        {
+          "text": "奇幻",
+          "start": 28.3241,
+          "end": 28.7189
+        }
       ]
     },
     {
       "text": "金色侧光配毛羽笔触",
-      "start": 24.5,
-      "end": 26.5,
-      "keywords": [
-        "金色侧光"
+      "start": 29.2061,
+      "end": 30.7632,
+      "keywords": [],
+      "words": [
+        {
+          "text": "金色",
+          "start": 29.2061,
+          "end": 29.5789
+        },
+        {
+          "text": "侧光",
+          "start": 29.5899,
+          "end": 29.9737
+        },
+        {
+          "text": "配",
+          "start": 29.9737,
+          "end": 30.1052
+        },
+        {
+          "text": "毛羽",
+          "start": 30.1162,
+          "end": 30.3684
+        },
+        {
+          "text": "笔触",
+          "start": 30.3794,
+          "end": 30.7632
+        }
       ]
     },
     {
       "text": "尺度反差让人滑不走",
-      "start": 26.5,
-      "end": 28.4,
-      "keywords": [
-        "滑不走"
+      "start": 31.0592,
+      "end": 32.8136,
+      "keywords": [],
+      "words": [
+        {
+          "text": "尺度",
+          "start": 31.0592,
+          "end": 31.421
+        },
+        {
+          "text": "反差",
+          "start": 31.432,
+          "end": 31.9803
+        },
+        {
+          "text": "让",
+          "start": 32.079,
+          "end": 32.2325
+        },
+        {
+          "text": "人",
+          "start": 32.2325,
+          "end": 32.3202
+        },
+        {
+          "text": "滑",
+          "start": 32.3311,
+          "end": 32.5175
+        },
+        {
+          "text": "不",
+          "start": 32.5175,
+          "end": 32.6052
+        },
+        {
+          "text": "走",
+          "start": 32.6052,
+          "end": 32.8136
+        }
       ]
     },
     {
-      "text": "32种画风 33张高清图",
-      "start": 28.5,
-      "end": 31.1,
+      "text": "整座Frame Atlas画风志",
+      "start": 33.8606,
+      "end": 35.4834,
+      "keywords": [
+        "Frame Atlas",
+        "画风"
+      ],
+      "words": [
+        {
+          "text": "整座",
+          "start": 33.8606,
+          "end": 34.2443
+        },
+        {
+          "text": "Frame Atlas",
+          "start": 34.2443,
+          "end": 34.9899
+        },
+        {
+          "text": "画风志",
+          "start": 34.9899,
+          "end": 35.4834
+        }
+      ]
+    },
+    {
+      "text": "32种画风",
+      "start": 35.6698,
+      "end": 36.6018,
       "keywords": [
         "32种",
-        "33张"
+        "画风"
+      ],
+      "words": [
+        {
+          "text": "32",
+          "start": 35.6698,
+          "end": 36.0974
+        },
+        {
+          "text": "种",
+          "start": 36.0974,
+          "end": 36.1961
+        },
+        {
+          "text": "画风",
+          "start": 36.207,
+          "end": 36.6018
+        }
       ]
     },
     {
-      "text": "103组提示词全开源免费",
-      "start": 31.1,
-      "end": 33.9,
+      "text": "33张原图",
+      "start": 36.7553,
+      "end": 37.7531,
+      "keywords": [
+        "33张"
+      ],
+      "words": [
+        {
+          "text": "33张",
+          "start": 36.7553,
+          "end": 37.3474
+        },
+        {
+          "text": "原图",
+          "start": 37.3584,
+          "end": 37.7531
+        }
+      ]
+    },
+    {
+      "text": "103组提示词",
+      "start": 37.9614,
+      "end": 39.1018,
       "keywords": [
         "103组",
-        "开源免费"
+        "提示词"
+      ],
+      "words": [
+        {
+          "text": "103",
+          "start": 37.9614,
+          "end": 38.4658
+        },
+        {
+          "text": "组",
+          "start": 38.4658,
+          "end": 38.5645
+        },
+        {
+          "text": "提示",
+          "start": 38.5755,
+          "end": 38.8167
+        },
+        {
+          "text": "词",
+          "start": 38.8167,
+          "end": 39.1018
+        }
+      ]
+    },
+    {
+      "text": "全部开源免费",
+      "start": 39.2553,
+      "end": 40.1764,
+      "keywords": [
+        "开源",
+        "免费"
+      ],
+      "words": [
+        {
+          "text": "全部",
+          "start": 39.2553,
+          "end": 39.5842
+        },
+        {
+          "text": "开源",
+          "start": 39.5952,
+          "end": 39.8145
+        },
+        {
+          "text": "免费",
+          "start": 39.8255,
+          "end": 40.1764
+        }
       ]
     },
     {
       "text": "我直接焊进iPanStudio",
-      "start": 34,
-      "end": 36.8,
+      "start": 41.2272,
+      "end": 43.168,
       "keywords": [
         "iPanStudio"
+      ],
+      "words": [
+        {
+          "text": "我",
+          "start": 41.2272,
+          "end": 41.3588
+        },
+        {
+          "text": "直接",
+          "start": 41.3697,
+          "end": 41.6109
+        },
+        {
+          "text": "焊进",
+          "start": 41.6219,
+          "end": 42.0605
+        },
+        {
+          "text": "iPanStudio",
+          "start": 42.3236,
+          "end": 43.168
+        }
       ]
     },
     {
-      "text": "搜画风选色板插分镜",
-      "start": 36.8,
-      "end": 38.6,
+      "text": "搜画风选色板",
+      "start": 43.6552,
+      "end": 45.1245,
       "keywords": [
-        "色板",
-        "分镜"
+        "画风",
+        "色板"
+      ],
+      "words": [
+        {
+          "text": "搜画",
+          "start": 43.6552,
+          "end": 44.0609
+        },
+        {
+          "text": "风",
+          "start": 44.0609,
+          "end": 44.3351
+        },
+        {
+          "text": "选色",
+          "start": 44.5763,
+          "end": 44.9272
+        },
+        {
+          "text": "板",
+          "start": 44.9272,
+          "end": 45.1245
+        }
       ]
     },
     {
-      "text": "60帧一键直出成片",
-      "start": 38.6,
-      "end": 40.4,
+      "text": "插分镜60帧一键成片",
+      "start": 45.3767,
+      "end": 47.3613,
       "keywords": [
-        "60帧"
+        "60帧",
+        "一键"
+      ],
+      "words": [
+        {
+          "text": "插分镜",
+          "start": 45.3767,
+          "end": 45.9688
+        },
+        {
+          "text": "60",
+          "start": 46.2539,
+          "end": 46.5828
+        },
+        {
+          "text": "帧",
+          "start": 46.5828,
+          "end": 46.6925
+        },
+        {
+          "text": "一键",
+          "start": 46.7144,
+          "end": 46.9885
+        },
+        {
+          "text": "成片",
+          "start": 46.9995,
+          "end": 47.3613
+        }
       ]
     },
     {
       "text": "换题材不崩靠四维词",
-      "start": 40.5,
-      "end": 42.6,
+      "start": 48.4106,
+      "end": 50.2637,
       "keywords": [
         "四维词"
+      ],
+      "words": [
+        {
+          "text": "换",
+          "start": 48.4106,
+          "end": 48.6847
+        },
+        {
+          "text": "题材",
+          "start": 48.6847,
+          "end": 49.1123
+        },
+        {
+          "text": "不",
+          "start": 49.211,
+          "end": 49.3864
+        },
+        {
+          "text": "崩",
+          "start": 49.3864,
+          "end": 49.518
+        },
+        {
+          "text": "靠",
+          "start": 49.529,
+          "end": 49.6606
+        },
+        {
+          "text": "四维",
+          "start": 49.6715,
+          "end": 49.9457
+        },
+        {
+          "text": "词",
+          "start": 49.9457,
+          "end": 50.2637
+        }
       ]
     },
     {
-      "text": "风格词与复现词锁质感",
-      "start": 42.6,
-      "end": 45,
+      "text": "风格词锁画风",
+      "start": 50.7509,
+      "end": 51.8365,
       "keywords": [
-        "风格词",
-        "复现词"
+        "画风"
+      ],
+      "words": [
+        {
+          "text": "风格",
+          "start": 50.7509,
+          "end": 51.1127
+        },
+        {
+          "text": "词锁",
+          "start": 51.1347,
+          "end": 51.4088
+        },
+        {
+          "text": "画",
+          "start": 51.4088,
+          "end": 51.5623
+        },
+        {
+          "text": "风",
+          "start": 51.5623,
+          "end": 51.8365
+        }
       ]
     },
     {
-      "text": "再加动态词和负面词",
-      "start": 45,
-      "end": 47.4,
-      "keywords": [
-        "动态词",
-        "负面词"
+      "text": "复现词锁质感",
+      "start": 52.0996,
+      "end": 53.1851,
+      "keywords": [],
+      "words": [
+        {
+          "text": "复现",
+          "start": 52.0996,
+          "end": 52.4834
+        },
+        {
+          "text": "词锁",
+          "start": 52.5053,
+          "end": 52.8123
+        },
+        {
+          "text": "质感",
+          "start": 52.8233,
+          "end": 53.1851
+        }
+      ]
+    },
+    {
+      "text": "动态和负面词防崩",
+      "start": 53.4592,
+      "end": 54.9395,
+      "keywords": [],
+      "words": [
+        {
+          "text": "动态",
+          "start": 53.4592,
+          "end": 53.9746
+        },
+        {
+          "text": "和",
+          "start": 53.9965,
+          "end": 54.15
+        },
+        {
+          "text": "负面词",
+          "start": 54.161,
+          "end": 54.5777
+        },
+        {
+          "text": "防崩",
+          "start": 54.5886,
+          "end": 54.9395
+        }
       ]
     },
     {
       "text": "以前抽卡两小时全是废片",
-      "start": 47.5,
-      "end": 50.6,
-      "keywords": [
-        "两小时",
-        "废片"
+      "start": 56.0106,
+      "end": 57.7759,
+      "keywords": [],
+      "words": [
+        {
+          "text": "以前",
+          "start": 56.0106,
+          "end": 56.3176
+        },
+        {
+          "text": "抽",
+          "start": 56.3395,
+          "end": 56.5149
+        },
+        {
+          "text": "卡",
+          "start": 56.5149,
+          "end": 56.6465
+        },
+        {
+          "text": "两小时",
+          "start": 56.6465,
+          "end": 57.0522
+        },
+        {
+          "text": "全",
+          "start": 57.0742,
+          "end": 57.3154
+        },
+        {
+          "text": "是",
+          "start": 57.3154,
+          "end": 57.4031
+        },
+        {
+          "text": "废片",
+          "start": 57.4141,
+          "end": 57.7759
+        }
       ]
     },
     {
-      "text": "现在1分钟锁死世界观",
-      "start": 50.6,
-      "end": 53.9,
+      "text": "现在挑一套画风",
+      "start": 58.1158,
+      "end": 59.2014,
       "keywords": [
-        "1分钟",
+        "画风"
+      ],
+      "words": [
+        {
+          "text": "现在",
+          "start": 58.1158,
+          "end": 58.4448
+        },
+        {
+          "text": "挑",
+          "start": 58.4667,
+          "end": 58.6092
+        },
+        {
+          "text": "一套",
+          "start": 58.6092,
+          "end": 58.7737
+        },
+        {
+          "text": "画风",
+          "start": 58.7847,
+          "end": 59.2014
+        }
+      ]
+    },
+    {
+      "text": "一分钟锁死大片世界观",
+      "start": 59.4974,
+      "end": 61.2299,
+      "keywords": [
         "世界观"
+      ],
+      "words": [
+        {
+          "text": "一分钟",
+          "start": 59.4974,
+          "end": 60.0676
+        },
+        {
+          "text": "锁",
+          "start": 60.0785,
+          "end": 60.2978
+        },
+        {
+          "text": "死",
+          "start": 60.2978,
+          "end": 60.4733
+        },
+        {
+          "text": "大片",
+          "start": 60.4952,
+          "end": 60.7474
+        },
+        {
+          "text": "世界观",
+          "start": 60.7584,
+          "end": 61.2299
+        }
       ]
     },
     {
-      "text": "开源画风库已整理好",
-      "start": 54,
-      "end": 56.2,
+      "text": "开源画风库和60帧已备好",
+      "start": 62.2939,
+      "end": 64.125,
       "keywords": [
-        "开源"
+        "开源",
+        "画风",
+        "60帧"
+      ],
+      "words": [
+        {
+          "text": "开",
+          "start": 62.2939,
+          "end": 62.4912
+        },
+        {
+          "text": "源画",
+          "start": 62.4912,
+          "end": 62.7324
+        },
+        {
+          "text": "风库",
+          "start": 62.7434,
+          "end": 63.1382
+        },
+        {
+          "text": "和",
+          "start": 63.1601,
+          "end": 63.2478
+        },
+        {
+          "text": "60",
+          "start": 63.2588,
+          "end": 63.4781
+        },
+        {
+          "text": "帧",
+          "start": 63.4781,
+          "end": 63.6206
+        },
+        {
+          "text": "已",
+          "start": 63.6425,
+          "end": 63.7193
+        },
+        {
+          "text": "备好",
+          "start": 63.7303,
+          "end": 64.125
+        }
       ]
     },
     {
-      "text": "点赞收藏 评论区扣编号",
-      "start": 56.2,
-      "end": 59.6,
-      "keywords": [
-        "点赞收藏"
+      "text": "先点赞收藏防走丢",
+      "start": 64.4868,
+      "end": 65.8794,
+      "keywords": [],
+      "words": [
+        {
+          "text": "先点",
+          "start": 64.4868,
+          "end": 64.8596
+        },
+        {
+          "text": "赞收",
+          "start": 64.8706,
+          "end": 65.1886
+        },
+        {
+          "text": "藏防",
+          "start": 65.1995,
+          "end": 65.5065
+        },
+        {
+          "text": "走丢",
+          "start": 65.5066,
+          "end": 65.8794
+        }
+      ]
+    },
+    {
+      "text": "评论区扣你最爱的编号",
+      "start": 66.0658,
+      "end": 67.5022,
+      "keywords": [],
+      "words": [
+        {
+          "text": "评论",
+          "start": 66.0658,
+          "end": 66.3509
+        },
+        {
+          "text": "区",
+          "start": 66.3509,
+          "end": 66.5811
+        },
+        {
+          "text": "扣",
+          "start": 66.6031,
+          "end": 66.7785
+        },
+        {
+          "text": "你",
+          "start": 66.7785,
+          "end": 66.8662
+        },
+        {
+          "text": "最爱",
+          "start": 66.8772,
+          "end": 67.0745
+        },
+        {
+          "text": "的",
+          "start": 67.0745,
+          "end": 67.1294
+        },
+        {
+          "text": "编号",
+          "start": 67.1403,
+          "end": 67.5022
+        }
       ]
     }
   ],
@@ -529,5 +1441,13 @@
     "brandName": "iPanStudio"
   },
   "defaultTransition": "smooth-slide",
-  "autoSfx": true
+  "autoSfx": true,
+  "audio": {
+    "masterPath": "projects/frame-atlas-viral/audio/master.wav",
+    "masterMp3Path": "projects/frame-atlas-viral/audio/master.mp3",
+    "rmsPath": "projects/frame-atlas-viral/audio/rms_envelope.json",
+    "lufs": -16.02,
+    "engine": "edge",
+    "masterUrl": "/static/projects/frame-atlas-viral/audio/master.mp3"
+  }
 }

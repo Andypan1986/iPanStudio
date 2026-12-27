@@ -408,7 +408,7 @@ def speak_text(
 def extract_keywords(sentence: str) -> List[str]:
     kws: List[str] = []
     for m in re.finditer(
-        r"(\d+(?:\.\d+)?[%倍秒帧KMG]+|[A-Z][A-Za-z0-9.+-]{1,14}|一键|免费|开源|爆款|60帧|零费用|克隆|全自动|降维打击)",
+        r"(iPanStudio|Frame Atlas|(?<![A-Za-z0-9])\d+(?:\.\d+)?[%倍秒帧种张组套KMG]+|(?<![A-Za-z0-9])\d+(?:\.\d+)?(?:分钟|小时)|(?<![A-Za-z0-9])[A-Z][A-Za-z0-9.+-]{1,14}|一键|免费|开源|爆款|60帧|零费用|克隆|全自动|降维打击|画风|提示词|色板|世界观|四维词)",
         sentence,
     ):
         w = m.group(1)
@@ -453,54 +453,165 @@ def build_exact_captions(
         out = s.strip()
         for k, v in display_map.items():
             out = out.replace(k, v)
+        out = re.sub(r"\b(\d+)\s+([Kk])\b", r"\1K", out)
+        out = re.sub(r"\b(\d+)\s+(fps)\b", r"\1\2", out, flags=re.I)
         return re.sub(r"\s{2,}", " ", out).strip()
 
-    if boundaries and len(boundaries) >= 2:
-        # 使用真实 WordBoundary 构建逐词精确字幕条
-        # 先按自然断句（停顿 > 0.22s 或 累计长度 >= max_chars）切组
-        groups: List[List[Dict]] = []
-        cur_grp: List[Dict] = []
-        cur_len = 0
+    def join_words(words: List[Dict]) -> str:
+        joined = ""
+        for w in words:
+            t = w["text"]
+            if joined and re.match(r"^[A-Za-z0-9]", t) and re.search(r"[A-Za-z0-9]$", joined):
+                joined += " " + t
+            else:
+                joined += t
+        return prettify(joined)
 
-        for idx, b in enumerate(boundaries):
-            tok = str(b.get("text", "")).strip()
+    def strip_len(s: str) -> int:
+        return len(re.sub(r"\s+", "", s))
+
+    def balanced_split(words: List[Dict]) -> List[List[Dict]]:
+        full = join_words(words)
+        if len(full) <= max_chars or len(words) <= 1:
+            return [words]
+        target = len(full) / 2.0
+        best_idx = 1
+        best_diff = 1e9
+        for k in range(1, len(words)):
+            left_len = len(join_words(words[:k]))
+            right_len = len(join_words(words[k:]))
+            if left_len == 0 or right_len == 0:
+                continue
+            penalty = 0.0
+            if left_len > max_chars:
+                penalty += (left_len - max_chars) * 5
+            if right_len > max_chars:
+                penalty += (right_len - max_chars) * 5
+            diff = abs(left_len - target) + penalty
+            if diff < best_diff:
+                best_diff = diff
+                best_idx = k
+        return balanced_split(words[:best_idx]) + balanced_split(words[best_idx:])
+
+    if boundaries and len(boundaries) >= 2:
+        # 1. Pre-merge multi-token terms on raw boundaries before clause grouping
+        raw_words: List[Dict] = []
+        for b in boundaries:
+            tok = prettify(str(b.get("text", "")).strip())
             if not tok:
                 continue
-            gap = (b["start"] - cur_grp[-1]["end"]) if cur_grp else 0.0
-            should_break = False
-            if cur_grp:
-                if gap >= 0.24 and cur_len >= 5:
-                    should_break = True
-                elif cur_len + len(tok) > max_chars:
-                    should_break = True
-            if should_break:
-                groups.append(cur_grp)
-                cur_grp = []
-                cur_len = 0
-
-            cur_grp.append(
+            raw_words.append(
                 {
-                    "text": prettify(tok),
+                    "text": tok,
                     "start": round(scene_start_sec + float(b["start"]), 4),
                     "end": round(scene_start_sec + float(b["end"]), 4),
                 }
             )
-            cur_len += len(tok)
 
-        if cur_grp:
-            groups.append(cur_grp)
+        merged_words: List[Dict] = []
+        i = 0
+        while i < len(raw_words):
+            cur_w = raw_words[i]
+            if i + 1 < len(raw_words):
+                nxt_w = raw_words[i + 1]
+                t0 = cur_w["text"].strip()
+                t1 = nxt_w["text"].strip()
+                pair = (t0.lower(), t1.lower())
+                merged_tok: Optional[str] = None
+                if pair == ("a", "i"):
+                    merged_tok = "AI"
+                elif pair == ("ipan", "studio"):
+                    merged_tok = "iPanStudio"
+                elif pair == ("frame", "atlas"):
+                    merged_tok = "Frame Atlas"
+                elif t0.isdigit() and t1.lower() == "k":
+                    merged_tok = f"{t0}K"
+                elif t0.isdigit() and t1.lower() == "fps":
+                    merged_tok = f"{t0}fps"
+                if merged_tok is not None:
+                    merged_words.append(
+                        {
+                            "text": merged_tok,
+                            "start": cur_w["start"],
+                            "end": nxt_w["end"],
+                        }
+                    )
+                    i += 2
+                    continue
+            merged_words.append(cur_w)
+            i += 1
+
+        # 2. Punctuation-aligned clause grouping using normalized_text clauses
+        clause_texts = [
+            prettify(c)
+            for c in re.split(r"[，。！？；：、\n]+", normalized_text or raw_text)
+            if prettify(c)
+        ]
+        clause_lens = [strip_len(c) for c in clause_texts if strip_len(c) > 0]
+
+        groups: List[List[Dict]] = []
+        if clause_lens:
+            ci = 0
+            cur_grp: List[Dict] = []
+            cur_chars = 0
+            for w in merged_words:
+                gap = (w["start"] - cur_grp[-1]["end"]) if cur_grp else 0.0
+                if cur_grp and gap >= 0.30 and cur_chars >= 5:
+                    groups.append(cur_grp)
+                    cur_grp = []
+                    cur_chars = 0
+                    if ci < len(clause_lens) - 1:
+                        ci += 1
+                cur_grp.append(w)
+                cur_chars += strip_len(w["text"])
+                target_len = clause_lens[ci] if ci < len(clause_lens) else max_chars
+                if cur_chars >= target_len and ci < len(clause_lens) - 1:
+                    groups.append(cur_grp)
+                    cur_grp = []
+                    cur_chars = 0
+                    ci += 1
+            if cur_grp:
+                groups.append(cur_grp)
+        else:
+            cur_grp = []
+            cur_chars = 0
+            for w in merged_words:
+                gap = (w["start"] - cur_grp[-1]["end"]) if cur_grp else 0.0
+                if cur_grp and ((gap >= 0.24 and cur_chars >= 5) or cur_chars + len(w["text"]) > max_chars):
+                    groups.append(cur_grp)
+                    cur_grp = []
+                    cur_chars = 0
+                cur_grp.append(w)
+                cur_chars += len(w["text"])
+            if cur_grp:
+                groups.append(cur_grp)
+
+        # 3. Merge tiny clauses (<= 4 chars) into adjacent groups (prefer forward <= 15, else backward <= 16)
+        idx_g = 0
+        while idx_g < len(groups):
+            g_text = join_words(groups[idx_g])
+            if strip_len(g_text) <= 4 and len(groups) > 1:
+                if idx_g + 1 < len(groups) and len(join_words(groups[idx_g] + groups[idx_g + 1])) <= 15:
+                    groups[idx_g + 1] = groups[idx_g] + groups[idx_g + 1]
+                    groups.pop(idx_g)
+                    continue
+                if idx_g > 0 and len(join_words(groups[idx_g - 1] + groups[idx_g])) <= 16:
+                    groups[idx_g - 1] = groups[idx_g - 1] + groups[idx_g]
+                    groups.pop(idx_g)
+                    continue
+            idx_g += 1
+
+        # 4. Balanced split for any group exceeding max_chars
+        final_groups: List[List[Dict]] = []
+        for grp in groups:
+            if len(join_words(grp)) > max_chars:
+                final_groups.extend(balanced_split(grp))
+            else:
+                final_groups.append(grp)
 
         captions = []
-        for grp in groups:
-            # 合并相邻中文词不插空格，英文词间保留单空格
-            joined = ""
-            for w in grp:
-                t = w["text"]
-                if joined and re.match(r"^[A-Za-z0-9]", t) and re.search(r"[A-Za-z0-9]$", joined):
-                    joined += " " + t
-                else:
-                    joined += t
-            joined = prettify(joined)
+        for grp in final_groups:
+            joined = join_words(grp)
             captions.append(
                 {
                     "text": joined,
