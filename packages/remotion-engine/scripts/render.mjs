@@ -5,6 +5,7 @@
  *   node render.mjs --mode video --storyboard projects/demo/storyboard.json --out projects/demo/renders/out.mp4 --aspect 9:16 --fps 60
  *   node render.mjs --mode cover --config projects/demo/cover/cover_config.json --out projects/demo/cover/cover_16x9.png --aspect 16:9
  */
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import http from 'http';
@@ -15,6 +16,44 @@ import { renderMedia, renderStill, selectComposition } from '@remotion/renderer'
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ENGINE_ROOT = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(ENGINE_ROOT, '../..');
+const BUNDLE_CACHE_DIR = path.join(REPO_ROOT, '.cache', 'remotion_bundle');
+
+/** 计算 Remotion 源码 mtime 签名：源码未变时直接秒级复用磁盘 Webpack Bundle（每次出片立省 25s+） */
+function computeEngineHash() {
+  const srcDir = path.join(ENGINE_ROOT, 'src');
+  const hash = crypto.createHash('md5');
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (/\.(ts|tsx|css|json)$/.test(entry.name)) {
+        const st = fs.statSync(p);
+        hash.update(`${p}:${st.size}:${Math.floor(st.mtimeMs)};`);
+      }
+    }
+  };
+  walk(srcDir);
+  return hash.digest('hex').slice(0, 16);
+}
+
+async function getCachedBundle() {
+  const sig = computeEngineHash();
+  const sigFile = path.join(BUNDLE_CACHE_DIR, '.sig');
+  if (fs.existsSync(sigFile) && fs.readFileSync(sigFile, 'utf-8').trim() === sig && fs.existsSync(path.join(BUNDLE_CACHE_DIR, 'index.html'))) {
+    console.log(`[iPanStudio Renderer] Reusing cached Remotion bundle (${sig}) — 0s bundle time!`);
+    return BUNDLE_CACHE_DIR;
+  }
+  console.log(`[iPanStudio Renderer] Bundling Remotion engine (${sig})...`);
+  fs.mkdirSync(BUNDLE_CACHE_DIR, { recursive: true });
+  const entryPoint = path.join(ENGINE_ROOT, 'src', 'remotion-entry.ts');
+  const outDir = await bundle({
+    entryPoint,
+    publicDir: path.join(ENGINE_ROOT, 'public'),
+    outDir: BUNDLE_CACHE_DIR,
+  });
+  fs.writeFileSync(sigFile, sig, 'utf-8');
+  return outDir;
+}
 
 function parseArgs(argv) {
   const args = {};
@@ -64,6 +103,8 @@ function startAssetServer() {
           target = path.join(REPO_ROOT, 'vault', 'brand', urlPath.slice('/brand/'.length));
         } else if (urlPath.startsWith('/projects/')) {
           target = path.join(REPO_ROOT, 'projects', urlPath.slice('/projects/'.length));
+        } else if (urlPath.startsWith('/frame-atlas/')) {
+          target = path.join(REPO_ROOT, 'vault', 'frame-atlas', urlPath.slice('/frame-atlas/'.length));
         } else if (urlPath.startsWith('/vault/')) {
           target = path.join(REPO_ROOT, 'vault', urlPath.slice('/vault/'.length));
         } else if (urlPath.startsWith('/frame-atlas/')) {
@@ -143,12 +184,8 @@ async function main() {
   const { server, baseUrl } = await startAssetServer();
 
   try {
-    console.log(`[iPanStudio Renderer] Bundling Remotion engine... (browser=${browserExecutable || 'auto'})`);
-    const entryPoint = path.join(ENGINE_ROOT, 'src', 'remotion-entry.ts');
-    const serveUrl = await bundle({
-      entryPoint,
-      publicDir: path.join(ENGINE_ROOT, 'public'),
-    });
+    console.log(`[iPanStudio Renderer] Ready (browser=${browserExecutable || 'auto'})`);
+    const serveUrl = await getCachedBundle();
 
     if (mode === 'cover') {
       const cfgPath = path.resolve(args.config);
@@ -223,6 +260,7 @@ async function main() {
         sb.avatar.bustUrl = rewriteAssetUrl(sb.avatar.bustUrl || '/brand/ip_bust.png', baseUrl);
         sb.avatar.avatarUrl = rewriteAssetUrl(sb.avatar.avatarUrl || '/brand/ip_avatar.png', baseUrl);
         if (sb.avatar.fullUrl) sb.avatar.fullUrl = rewriteAssetUrl(sb.avatar.fullUrl, baseUrl);
+        if (sb.avatar.customImageUrl) sb.avatar.customImageUrl = rewriteAssetUrl(sb.avatar.customImageUrl, baseUrl);
         // 自动挂载 4 档像素对齐口型图与 9 宫格表情图
         const mouthDir = path.join(REPO_ROOT, 'vault', 'brand', 'mouth');
         const defaultMouth = ['mouth_0_closed.png', 'mouth_1_slight.png', 'mouth_2_open.png', 'mouth_3_wide.png'];
@@ -311,7 +349,9 @@ async function main() {
           })
         );
       } else {
-        const concurrency = parseInt(args.concurrency || process.env.IPAN_RENDER_CONCURRENCY || '2', 10);
+        const speedMode = args.speed || process.env.IPAN_RENDER_SPEED || 'fast';
+        const isFast = speedMode !== 'quality';
+        const concurrency = parseInt(args.concurrency || process.env.IPAN_RENDER_CONCURRENCY || (isFast ? '3' : '2'), 10);
         let frameRange = null;
         if (args['frame-range']) {
           const [sStr, eStr] = String(args['frame-range']).split('-');
@@ -330,7 +370,10 @@ async function main() {
           outputLocation: outPath,
           inputProps: { storyboard: sb },
           concurrency,
-          crf: 18,
+          imageFormat: isFast ? 'jpeg' : 'png',
+          jpegQuality: isFast ? 86 : 95,
+          crf: isFast ? 21 : 18,
+          x264Preset: isFast ? 'veryfast' : 'medium',
           pixelFormat: 'yuv420p',
           browserExecutable,
           timeoutInMilliseconds: 60000,

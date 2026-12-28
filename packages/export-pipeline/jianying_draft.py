@@ -13,7 +13,6 @@ import os
 import re
 import shutil
 import time
-import urllib.request
 import uuid
 from pathlib import Path
 from typing import Dict, List
@@ -253,84 +252,57 @@ def export_jianying_draft(project_dir: str, out_dir: str | None = None, sync_to_
 
 
 def generate_publish_kit(project_dir: str) -> Dict:
-    """一键生成 抖音 / 小红书 / B站 / 视频号 4 平台爆款标题、标签、简介与首评"""
+    """100% 纯本地零费用 4 平台爆款发布文案包生成器（结合真实分镜要点与章节时间轴）"""
     pdir = Path(project_dir).resolve()
     sb = json.loads((pdir / "storyboard.json").read_text(encoding="utf-8"))
-    title = sb.get("title") or "AI 视频自动剪辑实战"
-    narration = " ".join([(s.get("narration") or s.get("title") or "") for s in sb.get("scenes", [])])[:800]
-    sub_text = " ".join([c.get("text", "") for c in sb.get("subtitles", [])])[:600]
-    context = narration or sub_text or title
+    title = (sb.get("title") or "AI 视频自动剪辑实战").strip()
+    scenes = sb.get("scenes") or []
+    fps = int(sb.get("fps", 30) or 30)
 
-    api_key = os.getenv("DASHSCOPE_API_KEY", "").strip()
-    if api_key:
-        prompt = (
-            "你是全平台百万粉 AI 科技博主运营总监。根据下面这条视频的主题与口播内容，生成 4 大平台的高点击率发布文案包。\n"
-            f"视频主题：{title}\n口播摘要：{context}\n\n"
-            "请严格返回纯 JSON 对象，结构如下：\n"
-            "{\n"
-            '  "douyin": { "title": "强痛点反差短标题(<=25字)", "caption": "带悬念的正文文案(40~80字)", "hashtags": ["#AI剪辑","#效率神器",...5个], "pinnedComment": "高互动置顶首评" },\n'
-            '  "xiaohongshu": { "title": "带Emoji的种草爆款标题(<=20字)", "caption": "分段干货笔记正文(80~140字)", "hashtags": ["#AI工具",...6个], "pinnedComment": "评论区领资料/互动话术" },\n'
-            '  "bilibili": { "title": "极客干货向硬核长标题(<=32字)", "caption": "含时间轴亮点的B站简介(80~120字)", "hashtags": ["AI","视频剪辑",...6个], "pinnedComment": "求三连与开源地址引导" },\n'
-            '  "channels": { "title": "视频号熟人社交共鸣标题(<=24字)", "caption": "沉稳实用型文案(50~90字)", "hashtags": ["#AI时代",...5个], "pinnedComment": "转发收藏引导" }\n'
-            "}"
-        )
-        try:
-            payload = json.dumps(
-                {
-                    "model": "qwen-plus",
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0.55,
-                },
-                ensure_ascii=False,
-            ).encode("utf-8")
-            req = urllib.request.Request(
-                "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
-                data=payload,
-                headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=25) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            content = data["choices"][0]["message"]["content"]
-            m = re.search(r"\{[\s\S]*\}", content)
-            if m:
-                kit = json.loads(m.group(0))
-                out_file = pdir / "publish_kit.json"
-                out_file.write_text(json.dumps(kit, ensure_ascii=False, indent=2), encoding="utf-8")
-                return {"ok": True, "source": "qwen-plus", "kit": kit, "savedPath": str(out_file)}
-        except Exception:
-            pass
+    # 提取本条视频真实的亮点标题与章节时间轴
+    highlights = [s.get("title", "").strip() for s in scenes if (s.get("title") or "").strip()][:4]
+    if not highlights:
+        highlights = ["自动去气口与广播级响度归一", "8音素精准对口型与词级高亮字幕", "2K统一风格封面一键导出"]
 
-    # 离线兜底高转化模板
+    timeline_lines = []
+    for s in scenes[:6]:
+        st = int(float(s.get("startSec", 0) or 0))
+        mm, ss = divmod(st, 60)
+        t_lbl = (s.get("title") or s.get("kicker") or "精彩片段").strip()[:18]
+        timeline_lines.append(f"{mm:02d}:{ss:02d} {t_lbl}")
+    timeline_block = "\n".join(timeline_lines)
+
+    bullet_lines = "\n".join([f"✅ {h}" for h in highlights[:3]])
+
     kit = {
         "douyin": {
-            "title": f"别再熬夜剪视频了！{title[:16]}",
-            "caption": f"扔一段口播进去，自动去气口、配60fps高级动效、加动态字幕，效率直接翻10倍！完整实操看这一条就够。",
-            "hashtags": ["#AI视频剪辑", "#自媒体干货", "#AI工具推荐", "#效率神器", "#iPanStudio"],
-            "pinnedComment": "想拿同款开源工作台和动效模板的同学，评论区扣【工作台】我整理发你！",
+            "title": f"不用花一分钱！{title[:17]}",
+            "caption": f"全流程实测「{title}」！\n{highlights[0]}，直接省掉 90% 重复剪辑时间。完整操作看这一条就够，建议先收藏！",
+            "hashtags": ["#AI视频剪辑", "#自媒体干货", "#免费AI工具", "#效率神器", "#iPanStudio"],
+            "pinnedComment": "想拿同款纯本地零费用开源工作台的同学，评论区扣【工作台】我分享给你！",
         },
         "xiaohongshu": {
-            "title": f"🔥效率拉满！{title[:15]}",
-            "caption": f"姐妹们/家人们，做自媒体最耗时的就是剪辑和配字幕！\n今天直接分享我自研的 60fps AI 自动剪辑工作台：\n✅ 拖入口播自动去气口+精准字幕\n✅ 22款代码级电影动效+自然对口型\n✅ 统一大字封面一键导出\n快点赞收藏，下条出保姆级安装教程！",
-            "hashtags": ["#AI自媒体", "#剪辑技巧", "#宝藏软件", "#副业搞钱", "#效率工具", "#开源项目"],
-            "pinnedComment": "你们平时剪一条1分钟口播要花多久？评论区聊聊，我针对性出模板～",
+            "title": f"🔥零费用效率拉满！{title[:14]}",
+            "caption": f"做自媒体最耗时的就是配音、剪辑和调字幕！今天实测分享「{title}」：\n{bullet_lines}\n全程纯本地零费用运行，快点赞收藏，照着三步直接出片！",
+            "hashtags": ["#AI自媒体", "#剪辑技巧", "#宝藏免费软件", "#高效创作", "#效率工具", "#开源项目"],
+            "pinnedComment": "你们平时剪一条1分钟口播要花多久？评论区聊聊最头疼哪一步～",
         },
         "bilibili": {
-            "title": f"【硬核实测】{title[:22]}，60fps开源AI剪辑工作台全流程",
-            "caption": f"本期实操演示如何使用 iPanStudio 实现从口播到 60fps 电影感成片的全自动流水线：智能去气口、-16 LUFS 广播响度、连续交叉溶解对口型、22款 React 动效积木与 Auto-QA 质检。",
-            "hashtags": ["AI工具", "视频剪辑", "Remotion", "开源项目", "自媒体", "效率"],
-            "pinnedComment": "项目已全面开源在 GitHub，觉得有帮助的同学一键三连支持一下，下期更新更多爆款动效积木！",
+            "title": f"【纯本地零费用】{title[:22]}（{fps}fps 全流程实操）",
+            "caption": f"本期围绕「{title}」完整演示全自动出片流程：\n{timeline_block}\n全程纯本地零收费工具运行，音频严格对齐 -16 LUFS。",
+            "hashtags": ["AI工具", "视频剪辑", "Remotion", "开源项目", "声音克隆", "效率"],
+            "pinnedComment": "全程零费用纯本地可跑，觉得干货满满的同学一键三连支持一下！",
         },
         "channels": {
             "title": f"普通人也能一键出大片：{title[:16]}",
-            "caption": "2026年做短视频，拼的不是熬夜手动抠关键帧，而是用对 AI 自动化工作流。这套开源工作台免费好用，建议先收藏转发给做自媒体的朋友。",
+            "caption": f"2026 年做短视频拼的不是熬夜手动抠关键帧，而是高效自动化工作流。本期分享「{title}」：\n{bullet_lines}\n建议先收藏转发给身边的创作者朋友。",
             "hashtags": ["#AI人工智能", "#短视频制作", "#自媒体创业", "#效率提升", "#实用工具"],
-            "pinnedComment": "点赞收藏防走丢，关注我持续分享真正能落地的 AI 提效工作流。",
+            "pinnedComment": "点赞收藏防走丢，关注我持续分享真正零成本能落地的 AI 提效方法。",
         },
     }
     out_file = pdir / "publish_kit.json"
     out_file.write_text(json.dumps(kit, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"ok": True, "source": "template", "kit": kit, "savedPath": str(out_file)}
+    return {"ok": True, "source": "local-pro", "kit": kit, "savedPath": str(out_file)}
 
 
 def main():

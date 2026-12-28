@@ -151,9 +151,8 @@ def transcribe_media(
                 captions.append(cap)
                 cur += d
 
-    # 若环境已配置 DASHSCOPE_API_KEY，自动用 Qwen 进行 1 秒中文同音错别字精校（不改动时间轴）
-    captions = _polish_captions_with_qwen(captions)
-    # 精校后再按中英文标点与每条 <= 16 字的爆款节奏做二次优雅断句，确保 9:16 竖屏单行极佳观感
+    # 纯本地零费用科技词典纠错 + 16字爆款节奏断句，不依赖任何付费云端 API
+    captions = _polish_captions_local(captions)
     captions = _split_long_captions(captions, max_len=16)
     full_text_parts = [c["text"] for c in captions]
 
@@ -236,115 +235,87 @@ def _split_long_captions(captions: List[Dict], max_len: int = 16) -> List[Dict]:
     return out
 
 
-def _polish_captions_with_qwen(captions: List[Dict]) -> List[Dict]:
-    """利用阿里云百炼 qwen-plus 精准修正 Whisper 语音识别产生的同音错别字，保持条数与时间轴 100% 不变"""
-    api_key = os.getenv("DASHSCOPE_API_KEY", "").strip()
-    if not api_key or not captions or len(captions) > 120:
-        return captions
-    try:
-        import urllib.request
-
-        lines = [c["text"] for c in captions]
-        prompt = (
-            "你是专业AI科技视频字幕校对员。下面是一组语音识别(ASR)导出的中文字幕数组，"
-            "请只修正明显的同音错别字和常见科技英文专有名词（如把“原有”改为“拥有”、“大剑”改为“搭建”、“各人”改为“个人”、“剪机”改为“剪辑”、“识操”改为“实操”、“反正内/反重力”改为“Antigravity”），"
-            "严禁增减数组长度、严禁合并或拆分句子、严禁改写原意。必须严格返回一个 JSON 字符串数组，长度必须完全等于输入长度。\n"
-            f"输入数组：{json.dumps(lines, ensure_ascii=False)}"
-        )
-        payload = json.dumps(
-            {
-                "model": "qwen-plus",
-                "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.1,
-            },
-            ensure_ascii=False,
-        ).encode("utf-8")
-        req = urllib.request.Request(
-            "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
-            data=payload,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        content = data["choices"][0]["message"]["content"].strip()
-        m = re.search(r"\[[\s\S]*\]", content)
-        if not m:
-            return captions
-        fixed = json.loads(m.group(0))
-        if isinstance(fixed, list) and len(fixed) == len(captions) and all(isinstance(x, str) and x.strip() for x in fixed):
-            for cap, new_txt in zip(captions, fixed):
-                clean = new_txt.strip()
-                cap["text"] = clean
-                cap["keywords"] = extract_keywords(clean)
-                # 同步把精校后的文字按时间均匀映射回 words，避免词高亮与新文案字面不一致
-                if cap.get("words"):
-                    dur = max(0.1, cap["end"] - cap["start"])
-                    tokens = re.findall(r"[A-Za-z0-9.+-]+|[\u4e00-\u9fff]|[^\s]", clean)
-                    if tokens:
-                        step = dur / len(tokens)
-                        cap["words"] = [
-                            {
-                                "text": tok,
-                                "start": round(cap["start"] + i * step, 3),
-                                "end": round(cap["start"] + (i + 1) * step, 3),
-                            }
-                            for i, tok in enumerate(tokens)
-                        ]
-    except Exception:
-        return captions
-    return captions
+# 常见 ASR 同音错别字 & 科技自媒体高频专有名词本地纠错表（100% 离线零费用毫秒级纠错）
+LOCAL_ASR_FIX_MAP: Dict[str, str] = {
+    "爱盘Studio": "iPanStudio",
+    "爱盘 Studio": "iPanStudio",
+    "爱盘": "iPanStudio",
+    "反重力": "Antigravity",
+    "反正内": "Antigravity",
+    "原有": "拥有",
+    "大剑": "搭建",
+    "大建": "搭建",
+    "各人": "个人",
+    "剪机": "剪辑",
+    "减集": "剪辑",
+    "识操": "实操",
+    "口波": "口播",
+    "自木": "字幕",
+    "动校": "动效",
+    "声文": "声纹",
+    "克龙": "克隆",
+    "60真": "60fps",
+    "30真": "30fps",
+    "六十帧": "60fps",
+    "三十帧": "30fps",
+    "负十六": "-16",
+    "二K": "2K",
+    "四K": "4K",
+    "2k": "2K",
+    "4k": "4K",
+    "A I": "AI",
+    "I P": "IP",
+    "Q A": "QA",
+    "S F X": "SFX",
+    "B G M": "BGM",
+    "L U F S": "LUFS",
+    "一键出片": "一键出片",
+}
 
 
-def _translate_captions_bilingual(captions: List[Dict]) -> List[Dict]:
-    """借鉴 VideoLingo：利用 Qwen 一键为中文字幕生成自然精炼的电影感英文副字幕 (secondaryText)"""
-    api_key = os.getenv("DASHSCOPE_API_KEY", "").strip()
-    if not api_key or not captions or len(captions) > 150:
+def _polish_captions_local(captions: List[Dict]) -> List[Dict]:
+    """纯本地零费用字幕精校：修正常见 ASR 同音错词、规范英文科技词大小写与多余空格，保持时间轴严丝合缝"""
+    if not captions:
         return captions
-    try:
-        import urllib.request
+    cleaned_caps: List[Dict] = []
+    for cap in captions:
+        txt = (cap.get("text") or "").strip()
+        if not txt:
+            continue
+        for wrong, right in LOCAL_ASR_FIX_MAP.items():
+            txt = txt.replace(wrong, right)
+        # 清理多余空格与句尾冗余标点
+        txt = re.sub(r"\s{2,}", " ", txt).strip(" ，,、;；")
+        new_cap = dict(cap)
+        new_cap["text"] = txt
+        new_cap["keywords"] = extract_keywords(txt)
+        # 同步重建逐词时间轴供卡拉OK高亮使用
+        dur = max(0.12, float(new_cap.get("end", 0)) - float(new_cap.get("start", 0)))
+        tokens = re.findall(r"[A-Za-z0-9.+-]+|[\u4e00-\u9fff]|[^\s]", txt)
+        if tokens:
+            step = dur / len(tokens)
+            st = float(new_cap.get("start", 0))
+            new_cap["words"] = [
+                {
+                    "text": tok,
+                    "start": round(st + i * step, 3),
+                    "end": round(st + (i + 1) * step, 3),
+                }
+                for i, tok in enumerate(tokens)
+            ]
+        cleaned_caps.append(new_cap)
+    return cleaned_caps
 
-        lines = [c["text"] for c in captions]
-        prompt = (
-            "你是专业科技/AI短片双语字幕译员。请将下面这组中文字幕逐条翻译为简洁、地道、适合短视频画面展示的英文短句，"
-            "每条不超过 12 个英文单词，保持专有名词准确（如 Google Antigravity、iPanStudio、60fps、AI）。"
-            "严格返回一个 JSON 字符串数组，长度必须完全等于输入数组长度，不得增减条数。\n"
-            f"输入数组：{json.dumps(lines, ensure_ascii=False)}"
-        )
-        payload = json.dumps(
-            {
-                "model": "qwen-plus",
-                "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.2,
-            },
-            ensure_ascii=False,
-        ).encode("utf-8")
-        req = urllib.request.Request(
-            "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
-            data=payload,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        content = data["choices"][0]["message"]["content"].strip()
-        m = re.search(r"\[[\s\S]*\]", content)
-        if not m:
-            return captions
-        translated = json.loads(m.group(0))
-        if isinstance(translated, list) and len(translated) == len(captions):
-            for cap, en in zip(captions, translated):
-                if isinstance(en, str) and en.strip():
-                    cap["secondaryText"] = en.strip()
-    except Exception:
-        return captions
-    return captions
+
+def _prepare_bilingual_slots(captions: List[Dict]) -> List[Dict]:
+    """纯本地开启双语字幕编辑模式：为未填英文的字幕初始化可编辑双语副行（零云端收费）"""
+    out: List[Dict] = []
+    for cap in captions:
+        c = dict(cap)
+        if not c.get("secondaryText"):
+            c["secondaryText"] = ""
+        out.append(c)
+    return out
 
 
 def export_srt(captions: List[Dict], out_srt: str) -> None:
@@ -358,13 +329,14 @@ def export_srt(captions: List[Dict], out_srt: str) -> None:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="iPanStudio 智能语音转动态字幕 & 精校双语工具")
-    parser.add_argument("--action", default="transcribe", choices=["transcribe", "polish", "bilingual"])
-    parser.add_argument("--input", help="口播音频/视频路径（transcribe模式）或字幕 JSON 路径（polish/bilingual模式）")
+    parser = argparse.ArgumentParser(description="iPanStudio 纯本地离线语音转动态字幕 & 规范整理工具")
+    parser.add_argument("--action", default="transcribe", choices=["transcribe", "polish", "reflow", "bilingual"])
+    parser.add_argument("--input", help="口播音频/视频路径（transcribe模式）或字幕 JSON 路径（polish/reflow/bilingual模式）")
     parser.add_argument("--out-json", required=True)
     parser.add_argument("--out-srt", required=True)
     parser.add_argument("--model", default="tiny", choices=["tiny", "base", "small"])
     parser.add_argument("--lang", default="zh")
+    parser.add_argument("--max-len", type=int, default=16)
     args = parser.parse_args()
 
     if args.action == "transcribe":
@@ -375,9 +347,11 @@ def main():
         src_path = args.input or args.out_json
         caps = json.loads(Path(src_path).read_text(encoding="utf-8"))
         if args.action == "polish":
-            caps = _polish_captions_with_qwen(caps)
+            caps = _polish_captions_local(caps)
+        elif args.action == "reflow":
+            caps = _split_long_captions(_polish_captions_local(caps), max_len=args.max_len)
         elif args.action == "bilingual":
-            caps = _translate_captions_bilingual(caps)
+            caps = _prepare_bilingual_slots(caps)
         Path(args.out_json).write_text(json.dumps(caps, ensure_ascii=False, indent=2), encoding="utf-8")
         export_srt(caps, args.out_srt)
         print(json.dumps({"ok": True, "action": args.action, "caption_count": len(caps), "captions": caps}, ensure_ascii=False, indent=2))

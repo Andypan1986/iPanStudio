@@ -123,33 +123,38 @@ export const VaultView: React.FC<{ onNotify: (msg: string) => void }> = ({ onNot
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-4">
               <div className="text-sm font-bold text-white flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-sky-400" /> 3D 卡通博主 IP & 4 档严丝合缝口型资产
+                <Sparkles className="w-4 h-4 text-sky-400" /> 3D 博主 IP & 9 格「8 音素 + 眨眼」对齐图集
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-slate-900/90 border border-white/10 p-3 flex flex-col items-center">
-                  <img src="/static/brand/ip_bust.png" alt="半身立绘" className="h-40 object-contain" />
+                  <img src="/static/brand/ip_bust.png" alt="半身立绘" className="h-36 object-contain" />
                   <span className="text-[11px] text-slate-400 mt-2">半身破框立绘</span>
                 </div>
                 <div className="rounded-xl bg-slate-900/90 border border-white/10 p-3 flex flex-col items-center justify-center">
-                  <img src="/static/brand/03_九宫格表情图.jpg" alt="九宫格表情" className="h-40 rounded-lg object-cover" />
+                  <img src="/static/brand/03_九宫格表情图.jpg" alt="九宫格表情" className="h-36 rounded-lg object-cover" />
                   <span className="text-[11px] text-slate-400 mt-2">3×3 九宫格表情图</span>
                 </div>
               </div>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {[
-                  { file: 'mouth_0_closed.png', label: '0 闭嘴' },
-                  { file: 'mouth_1_slight.png', label: '1 微张' },
-                  { file: 'mouth_2_open.png', label: '2 说话' },
-                  { file: 'mouth_3_wide.png', label: '3 大张' },
+                  { file: 'viseme_X.png', label: 'X 静息微笑' },
+                  { file: 'viseme_M.png', label: 'M 抿嘴(bpm)' },
+                  { file: 'viseme_A.png', label: 'A 自然开口' },
+                  { file: 'viseme_E.png', label: 'E 咧嘴露齿' },
+                  { file: 'viseme_O.png', label: 'O 圆唇(o/ou)' },
+                  { file: 'viseme_U.png', label: 'U 嘟嘴(u/ü)' },
+                  { file: 'viseme_F.png', label: 'F 咬唇(f/v)' },
+                  { file: 'viseme_S.png', label: 'S 轻开齿缝' },
+                  { file: 'viseme_blink.png', label: 'Blink 眨眼' },
                 ].map((m) => (
-                  <div key={m.file} className="rounded-xl bg-slate-950/90 border border-sky-400/20 p-2 flex flex-col items-center">
-                    <img src={`/static/brand/mouth/${m.file}`} alt={m.label} className="w-16 h-16 object-contain" />
-                    <span className="text-[10px] font-mono text-sky-300 mt-1">{m.label}</span>
+                  <div key={m.file} className="rounded-xl bg-slate-950/90 border border-emerald-400/20 p-1.5 flex flex-col items-center">
+                    <img src={`/static/brand/visemes/${m.file}`} alt={m.label} className="w-14 h-14 object-contain" />
+                    <span className="text-[10px] font-mono text-emerald-300 mt-1 text-center">{m.label}</span>
                   </div>
                 ))}
               </div>
               <div className="text-xs text-slate-400">
-                已固化 {Object.keys(STUDIO_THEMES).length} 套品牌色板 · 全部口型/表情均已亚像素对齐至 512×512
+                已固化 {Object.keys(STUDIO_THEMES).length} 套品牌色板 · 9 格音素全部同源亚像素齐头齐眼 (512×512) · 由 Rhubarb v1.14.0 免费驱动
               </div>
             </div>
 

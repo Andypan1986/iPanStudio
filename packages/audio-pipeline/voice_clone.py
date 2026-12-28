@@ -67,62 +67,61 @@ def detect_environment() -> Dict:
     except Exception:
         pass
 
-    has_dashscope = bool(os.environ.get("DASHSCOPE_API_KEY"))
     local_clone_ready = _is_local_clone_available()
     local_ref_audio = get_default_local_ref_audio()
+    ref_profile = None
+    if local_clone_ready and local_ref_audio:
+        try:
+            from local_voice_clone import get_cloner
+
+            prof = get_cloner().get_reference_profile(local_ref_audio)
+            ref_profile = {k: v for k, v in prof.items() if k != "embedding"}
+        except Exception:
+            ref_profile = None
+
     indextts_url = os.environ.get("INDEXTTS_API_URL", "http://127.0.0.1:7860")
     indextts_online = False
     try:
         req = urllib.request.Request(indextts_url, method="GET")
-        with urllib.request.urlopen(req, timeout=1.5) as r:
+        with urllib.request.urlopen(req, timeout=1.0) as r:
             indextts_online = r.status < 500
     except Exception:
         pass
 
     if local_clone_ready and local_ref_audio:
         recommended = "local-clone"
-        reason = "已部署纯本地 OpenVoice V2 ONNX 零费用声音克隆引擎，且已绑定你的专属原声，无需显卡/无需充值即可直接克隆配音！"
+        reason = "纯本地 OpenVoice V2 CPU 声音克隆已就绪，且已绑定你的专属原声——零费用、无需独显、永久免费无限克隆！"
+    elif local_clone_ready:
+        recommended = "edge"
+        reason = "本地 OpenVoice V2 克隆引擎已安装，在「我的品牌 → 专属声纹」拖入 10 秒原声即可免费开启克隆！"
     elif indextts_online:
         recommended = "indextts"
-        reason = "检测到本地 IndexTTS 服务在线，可零费用本地高保真声音克隆"
-    elif has_dashscope:
-        recommended = "cosyvoice"
-        reason = (
-            "本机无独立 NVIDIA 显卡，检测到已配置 DASHSCOPE_API_KEY，"
-            "推荐使用阿里云 CosyVoice v3.5 零显存声音克隆（无需配卡，秒级响应）"
-            if not gpu_info["has_nvidia"]
-            else "检测到 DASHSCOPE_API_KEY，可直接使用 CosyVoice v3.5 或部署本地 IndexTTS"
-        )
+        reason = "检测到本地开源 IndexTTS GPU 服务在线，可零费用高保真声音克隆。"
     else:
         recommended = "edge"
-        reason = "零配置开箱即用 Edge-TTS 免费主播配音（上传 10 秒原声即可解锁纯本地零费用声音克隆）"
+        reason = "零配置开箱即用 Edge-TTS 免费主播声库（自带毫秒词级时间戳，100% 免费出片）。"
 
     return {
         "gpu": gpu_info,
+        "free_local_only": True,
         "engines": {
             "local-clone": {
                 "available": local_clone_ready,
                 "has_ref_audio": bool(local_ref_audio),
                 "ref_audio": local_ref_audio,
-                "label": "本地免费声音克隆（OpenVoice V2 CPU · 零显卡零费用）",
+                "ref_profile": ref_profile,
+                "label": "我的本地克隆声纹（OpenVoice V2 CPU · 永久免费）",
             },
-            "cosyvoice": {
-                "available": has_dashscope,
-                "label": "阿里云 CosyVoice v3.5（零显存云端克隆）",
-                "model": os.environ.get("DASHSCOPE_COSYVOICE_MODEL", "cosyvoice-v3.5-plus"),
-                "saved_voice_id": os.environ.get("COSYVOICE_VOICE_ID") or get_default_enrolled_voice("cosyvoice"),
+            "edge": {
+                "available": True,
+                "label": "免费主播声库（Edge-TTS · 极速 + 毫秒词级时间戳）",
+                "default_voice": os.environ.get("EDGE_TTS_VOICE", "zh-CN-YunjianNeural"),
             },
             "indextts": {
                 "available": indextts_online,
                 "gpu_ready": gpu_info["has_nvidia"] and gpu_info["vram_mb"] >= 4000,
-                "v2_ready": gpu_info["has_nvidia"] and gpu_info["vram_mb"] >= 8000,
                 "api_url": indextts_url,
-                "label": "本地开源 IndexTTS 1.5 / 2.0（GPU 免费克隆 + 8维情绪）",
-            },
-            "edge": {
-                "available": True,
-                "label": "Edge-TTS 旗舰主播声库（零费用极速 + 毫秒词级时间戳）",
-                "default_voice": os.environ.get("EDGE_TTS_VOICE", "zh-CN-YunxiNeural"),
+                "label": "本地开源 IndexTTS（可选 GPU 引擎）",
             },
         },
         "recommended": recommended,
@@ -158,33 +157,6 @@ def get_default_enrolled_voice(engine: str) -> Optional[str]:
     return None
 
 
-def enroll_cosyvoice(audio_url: str, prefix: str = "ipan", target_model: str = "cosyvoice-v3.5-plus") -> Dict:
-    api_key = os.environ.get("DASHSCOPE_API_KEY")
-    if not api_key:
-        raise RuntimeError("未检测到 DASHSCOPE_API_KEY 环境变量。")
-    if not re.match(r"^https?://", audio_url):
-        raise ValueError("阿里云 CosyVoice 注册接口需要公网可访问的参考音频 URL。")
-    safe_prefix = re.sub(r"[^a-zA-Z0-9]", "", prefix)[:10] or "ipan"
-
-    import dashscope
-    from dashscope.audio.tts_v2 import VoiceEnrollmentService
-
-    dashscope.api_key = api_key
-    service = VoiceEnrollmentService()
-    voice_id = service.create_voice(target_model=target_model, prefix=safe_prefix, url=audio_url)
-    record = {
-        "id": f"cosyvoice-{safe_prefix}-{datetime.now().strftime('%Y%m%d%H%M%S')}",
-        "name": f"CosyVoice 克隆音色 ({safe_prefix})",
-        "engine": "cosyvoice",
-        "model": target_model,
-        "voice_id": voice_id,
-        "sample_url": audio_url,
-        "created_at": datetime.now().isoformat(),
-    }
-    save_voice_record(record)
-    return record
-
-
 def enroll_local_reference(audio_path: str, name: str = "我的专属声音") -> Dict:
     src = Path(audio_path)
     if not src.exists():
@@ -216,43 +188,28 @@ def enroll_local_reference(audio_path: str, name: str = "我的专属声音") ->
         check=True,
     )
     dur = get_audio_duration(str(dest_wav))
+    profile_meta = None
+    if _is_local_clone_available():
+        try:
+            from local_voice_clone import get_cloner
+
+            prof = get_cloner().get_reference_profile(str(dest_wav))
+            profile_meta = {k: v for k, v in prof.items() if k != "embedding"}
+        except Exception:
+            profile_meta = None
+
     record = {
         "id": f"ref-{slug}-{datetime.now().strftime('%H%M%S')}",
         "name": name,
-        "engine": "indextts",
+        "engine": "local-clone",
         "voice_id": str(dest_wav),
         "local_path": str(dest_wav),
         "duration_sec": dur,
+        "profile": profile_meta,
         "created_at": datetime.now().isoformat(),
     }
     save_voice_record(record)
     return record
-
-
-def synthesize_cosyvoice(
-    text: str,
-    output_path: str,
-    voice_id: Optional[str] = None,
-    model: Optional[str] = None,
-) -> Tuple[str, List[Dict]]:
-    api_key = os.environ.get("DASHSCOPE_API_KEY")
-    if not api_key:
-        raise RuntimeError("未检测到 DASHSCOPE_API_KEY")
-    import dashscope
-    from dashscope.audio.tts_v2 import SpeechSynthesizer
-
-    dashscope.api_key = api_key
-    target_model = model or os.environ.get("DASHSCOPE_COSYVOICE_MODEL", "cosyvoice-v3.5-plus")
-    target_voice = voice_id or os.environ.get("COSYVOICE_VOICE_ID") or get_default_enrolled_voice("cosyvoice") or "longanyang"
-
-    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-    synthesizer = SpeechSynthesizer(model=target_model, voice=target_voice)
-    audio_bytes = synthesizer.call(text)
-    if not audio_bytes:
-        raise RuntimeError("CosyVoice 返回空音频。")
-    with open(output_path, "wb") as f:
-        f.write(audio_bytes)
-    return output_path, []
 
 
 def synthesize_indextts(
@@ -329,8 +286,6 @@ def speak_text(
             chosen = "local-clone"
         elif env["engines"]["indextts"]["available"] and local_ref:
             chosen = "indextts"
-        elif env["engines"]["cosyvoice"]["available"] and (voice_id or env["engines"]["cosyvoice"]["saved_voice_id"]):
-            chosen = "cosyvoice"
         else:
             chosen = "edge"
 
@@ -342,7 +297,7 @@ def speak_text(
     try:
         if chosen == "local-clone":
             if not local_ref:
-                raise RuntimeError("本地声音克隆需要先在「品牌资产 → 声纹克隆」上传 8~15 秒参考原声")
+                raise RuntimeError("本地声音克隆需要先在「我的品牌 → 专属声纹」上传 8~15 秒参考原声")
             from local_voice_clone import synthesize_local_cloned
 
             _, boundaries, clone_meta = synthesize_local_cloned(
@@ -352,8 +307,6 @@ def speak_text(
                 rate=rate,
                 tau=0.32,
             )
-        elif chosen == "cosyvoice":
-            _, boundaries = synthesize_cosyvoice(clean_text, raw_out, voice_id=voice_id)
         elif chosen == "indextts":
             ref = local_ref or get_default_enrolled_voice("indextts")
             if not ref:
@@ -878,16 +831,15 @@ def main():
 
     sub.add_parser("detect", help="检测硬件、API 与可用声音引擎")
 
-    p_enr = sub.add_parser("enroll", help="注册声音克隆样本")
+    p_enr = sub.add_parser("enroll", help="注册本地参考声纹样本（永久免费）")
     p_enr.add_argument("--audio", required=True)
-    p_enr.add_argument("--name", default="我的克隆音色")
-    p_enr.add_argument("--engine", default="local", choices=["cosyvoice", "local"])
-    p_enr.add_argument("--prefix", default="ipan")
+    p_enr.add_argument("--name", default="我的专属克隆声纹")
+    p_enr.add_argument("--engine", default="local", choices=["local", "local-clone"])
 
-    p_spk = sub.add_parser("speak", help="单段文本清洗+配音合成")
+    p_spk = sub.add_parser("speak", help="单段文本清洗+免费克隆/主播配音合成")
     p_spk.add_argument("--text", required=True)
     p_spk.add_argument("--output", required=True)
-    p_spk.add_argument("--engine", default="auto", choices=["auto", "local-clone", "cosyvoice", "indextts", "edge"])
+    p_spk.add_argument("--engine", default="auto", choices=["auto", "local-clone", "indextts", "edge"])
     p_spk.add_argument("--voice-id", default=None)
     p_spk.add_argument("--ref-audio", default=None)
     p_spk.add_argument("--rate", default="+4%")
@@ -895,7 +847,7 @@ def main():
     p_batch = sub.add_parser("batch-storyboard", help="按分镜批量配音+毫秒词级字幕+8音素口型包络")
     p_batch.add_argument("--storyboard", required=True)
     p_batch.add_argument("--out-dir", required=True)
-    p_batch.add_argument("--engine", default="auto", choices=["auto", "local-clone", "cosyvoice", "indextts", "edge"])
+    p_batch.add_argument("--engine", default="auto", choices=["auto", "local-clone", "indextts", "edge"])
     p_batch.add_argument("--voice-id", default=None)
     p_batch.add_argument("--ref-audio", default=None)
     p_batch.add_argument("--fps", type=int, default=60)
@@ -905,10 +857,7 @@ def main():
     if args.cmd == "detect":
         print(json.dumps(detect_environment(), ensure_ascii=False, indent=2))
     elif args.cmd == "enroll":
-        if args.engine == "cosyvoice":
-            print(json.dumps(enroll_cosyvoice(args.audio, prefix=args.prefix), ensure_ascii=False, indent=2))
-        else:
-            print(json.dumps(enroll_local_reference(args.audio, name=args.name), ensure_ascii=False, indent=2))
+        print(json.dumps(enroll_local_reference(args.audio, name=args.name), ensure_ascii=False, indent=2))
     elif args.cmd == "speak":
         print(
             json.dumps(

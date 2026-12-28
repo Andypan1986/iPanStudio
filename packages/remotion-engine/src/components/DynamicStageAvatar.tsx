@@ -233,111 +233,75 @@ export const DynamicStageAvatar: React.FC<{ storyboard: StoryboardData }> = ({ s
     frameStyle = {
       clipPath: 'polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%)',
       background: 'linear-gradient(180deg, #162440 0%, #090E1B 100%)',
-      filter: `drop-shadow(0 16px 32px rgba(0,0,0,0.55))`,
     };
   } else {
-    // cutout 破框无边框模式！
+    // cutout 破框无边框模式（去重型 drop-shadow 提升 CPU 渲染速度）
     frameStyle = {
       background: 'transparent',
       border: 'none',
-      filter: `drop-shadow(0 20px 38px rgba(0,0,0,0.52))`,
     };
   }
 
-  // 解析当前帧的 8 音素 Viseme 资产
+  // 解析当前帧舒缓自然口型资产（严格单图层 100% 不透明，彻底消灭双图叠加导致的口齿重影与雪花！）
+  const customAvatarUrl = storyboard.avatar.useCustomAvatar ? storyboard.avatar.customImageUrl : undefined;
   const visemeMap = storyboard.avatar.visemeFrames || {};
-  const hasVisemes = Object.keys(visemeMap).length >= 6;
-  const curViseme = visemeArr[Math.min(visemeArr.length - 1, frame)] || 'X';
-  const prevViseme = visemeArr[Math.max(0, Math.min(visemeArr.length - 1, frame - 2))] || curViseme;
+  const hasVisemes = Object.keys(visemeMap).length >= 5;
+  const rawViseme = visemeArr[Math.min(visemeArr.length - 1, frame)] || 'X';
+  // 将高锐度白牙 E/F 在渲染端兜底收敛到柔和自然微张 S，彻底消除口齿雪花闪烁
+  const curViseme = rawViseme === 'E' || rawViseme === 'F' ? 'S' : rawViseme;
   const isBlinking = blinkVal > 0.55 && Boolean(visemeMap['blink']);
 
-  // 兜底旧 4 档平滑口型
+  // 兜底纯净同源 4 档自然口型（单图切换，无半透明混合重影）
   const mouthFrames = storyboard.avatar.mouthFrames;
   const hasOldMouth = Boolean(mouthFrames && mouthFrames.length === 4);
-  const scaled4 = Math.max(0, Math.min(3, openVal * 3));
-  const smoothstep = (x: number) => {
-    const c = Math.max(0, Math.min(1, x));
-    return c * c * (3 - 2 * c);
-  };
-  const oldOpacities = [1, smoothstep(scaled4), smoothstep(scaled4 - 1), smoothstep(scaled4 - 2)];
+  const mouthIdx = openVal < 0.08 ? 0 : openVal < 0.36 ? 1 : openVal < 0.78 ? 2 : 2;
 
   const renderVisualBody = () => {
-    // 优先级 1：电影级 AI 活体对口型视频 (Wan2.2-S2V)
-    if (useAiVideo) {
-      const useAlpha = Boolean(isCutout && storyboard.avatar?.talkingAlphaUrl);
-      const videoSrc = useAlpha
-        ? storyboard.avatar!.talkingAlphaUrl!
-        : storyboard.avatar!.talkingVideoUrl!;
+    // 优先级 0：用户从 Frame Atlas 画风人物库或本地上传的自定义人物形象！
+    if (customAvatarUrl) {
+      const speakScale = 1 + prosodyVal * 0.018;
       return (
-        <OffthreadVideo
-          src={videoSrc}
-          muted
-          transparent={useAlpha}
+        <Img
+          src={customAvatarUrl}
           style={{
             width: '100%',
             height: '100%',
             objectFit: isCutout ? 'contain' : 'cover',
-            objectPosition: 'center 18%',
+            objectPosition: 'center top',
+            transform: `scale(${speakScale.toFixed(4)})`,
           }}
         />
       );
     }
 
-    // 优先级 2：真 8 音素 Viseme (X/M/A/E/O/U/F/S) + 自然眨眼精准对口型（100% 同源亚像素齐头齐眼）
+    // 优先级 1：舒缓自然精准音素口型 + 真实眨眼（严格单图层，0 重影、0 口齿雪花！）
     if (hasVisemes) {
       const activeSrc = isBlinking ? visemeMap['blink'] : visemeMap[curViseme] || visemeMap['X'];
-      const underSrc = visemeMap[prevViseme] || visemeMap['X'];
       return (
-        <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-          <Img
-            src={underSrc}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              objectFit: isCutout ? 'contain' : 'cover',
-              objectPosition: 'center top',
-            }}
-          />
-          {activeSrc !== underSrc && (
-            <Img
-              src={activeSrc}
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: isCutout ? 'contain' : 'cover',
-                objectPosition: 'center top',
-                opacity: 0.95,
-              }}
-            />
-          )}
-        </div>
+        <Img
+          src={activeSrc}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: isCutout ? 'contain' : 'cover',
+            objectPosition: 'center top',
+          }}
+        />
       );
     }
 
-    // 优先级 3：4 档平滑交叉溶解兜底
+    // 优先级 2：同源 4 档单图层自然口型兜底
     if (hasOldMouth) {
       return (
-        <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-          {mouthFrames!.map((url, idx) => (
-            <Img
-              key={idx}
-              src={url}
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: isCutout ? 'contain' : 'cover',
-                objectPosition: 'center top',
-                opacity: oldOpacities[idx],
-              }}
-            />
-          ))}
-        </div>
+        <Img
+          src={mouthFrames![mouthIdx]}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: isCutout ? 'contain' : 'cover',
+            objectPosition: 'center top',
+          }}
+        />
       );
     }
 

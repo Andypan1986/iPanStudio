@@ -275,26 +275,57 @@ def compute_phoneme_lipsync(
         except Exception:
             pass
 
-    # 3. 静音帧归零为 X，且做轻微防抖（去除单帧孤立毛刺，保持 2+ 帧自然唇形过渡）
-    for i in range(total_frames):
-        if gate[i] < 0.08 and frame_visemes[i] != "M":
-            frame_visemes[i] = "X"
-    for i in range(1, total_frames - 1):
-        if frame_visemes[i] != frame_visemes[i - 1] and frame_visemes[i - 1] == frame_visemes[i + 1]:
-            frame_visemes[i] = frame_visemes[i - 1]
+    # 3. 舒缓自然唇形节律过滤：彻底告别高频鬼畜抽搐与刺眼白牙闪烁！
+    #    - 将容易造成2D齿影闪烁的高对比 E/F 柔和收敛为自然微张 S
+    #    - 应用 165ms 最小稳定驻留滤波（约 5 帧 @ 30fps / 10 帧 @ 60fps），保持每秒 3.5~5 次的从容说话节律
+    soft_map = {"E": "S", "F": "S"}
+    frame_visemes = [soft_map.get(v, v) for v in frame_visemes]
 
-    # 4. 生成真实自然眨眼曲线 blink (0.0=睁眼 ~ 1.0=完全闭眼，每 3.0~4.6s 自然眨眼 140ms)
+    for i in range(total_frames):
+        if gate[i] < 0.12 and frame_visemes[i] != "M":
+            frame_visemes[i] = "X"
+
+    min_hold = max(4, int(round(fps * 0.165)))
+    # 阶段 3.1：窗口众数滤波消除高频碎抖动
+    half_w = max(2, min_hold // 2)
+    smoothed: List[str] = list(frame_visemes)
+    for i in range(total_frames):
+        if gate[i] < 0.10:
+            smoothed[i] = "X"
+            continue
+        win = frame_visemes[max(0, i - half_w) : min(total_frames, i + half_w + 1)]
+        # 取局部窗口内占比最高的口型
+        best_v = max(set(win), key=win.count)
+        smoothed[i] = best_v
+
+    # 阶段 3.2：严格最小驻留锁（任何连续短于 min_hold 的碎片口型并入前一个稳定口型）
+    held: List[str] = []
+    i = 0
+    while i < total_frames:
+        j = i + 1
+        while j < total_frames and smoothed[j] == smoothed[i]:
+            j += 1
+        run_len = j - i
+        if run_len < min_hold and held:
+            fill_v = held[-1]
+            held.extend([fill_v] * run_len)
+        else:
+            held.extend([smoothed[i]] * run_len)
+        i = j
+    frame_visemes = held[:total_frames]
+
+    # 4. 生成真实自然眨眼曲线 blink (每 3.6~5.4s 自然眨眼 140ms，舒缓不频繁)
     blink = np.zeros(total_frames, dtype=np.float32)
     rng = np.random.default_rng(2026)
-    t_blink = 1.6
-    while t_blink < duration_sec - 0.4:
+    t_blink = 2.1
+    while t_blink < duration_sec - 0.5:
         c = int(round(t_blink * fps))
         half = max(2, int(round(0.075 * fps)))
         for d in range(-half, half + 1):
             idx = c + d
             if 0 <= idx < total_frames:
                 blink[idx] = max(blink[idx], float(np.cos((d / max(1, half)) * (np.pi / 2)) ** 1.5))
-        t_blink += float(rng.uniform(2.8, 4.7))
+        t_blink += float(rng.uniform(3.6, 5.4))
 
     # 兼容旧 4 档 mouth 供 QA 校验
     mouth_4 = [0 if v in ("X", "M") else (3 if v == "A" and mouth_open[i] > 0.6 else 2 if v in ("A", "O") else 1) for i, v in enumerate(frame_visemes)]

@@ -59,7 +59,7 @@ export type SfxId =
   | 'type_click'
   | 'success_chord';
 
-export type CaptionStyleId = 'pill' | 'bold-stroke' | 'tiktok-bounce' | 'bilingual-cinema' | 'cinematic';
+export type CaptionStyleId = 'pill' | 'bold-stroke' | 'clean-bar' | 'bilingual-cinema' | 'tiktok-bounce' | 'cinematic';
 
 export type CoverTemplateId =
   | 'C01_ImpactBold'
@@ -216,6 +216,9 @@ export interface StoryboardData {
     talkingVideoUrl?: string;
     talkingAlphaUrl?: string;
     lipSyncMode?: LipSyncMode;
+    useCustomAvatar?: boolean;
+    customImageUrl?: string;
+    customImageLabel?: string;
     shape?: AvatarShape;
     position?: AvatarPosition;
     scale?: number;
@@ -351,20 +354,20 @@ export const SCENE_TEMPLATES: SceneTemplatePreset[] = [
     id: 'ai-tool-review',
     name: 'AI 神器硬核测评',
     badge: '最火爆款',
-    description: '深邃赛博风 + 弹跳卡拉OK字幕 + 冲焦转场 + 3D浏览器实操框',
+    description: '深邃赛博风 + 简约磨砂自然字幕 + 冲焦转场 + 3D浏览器实操框',
     aspect: '9:16',
     theme: 'obsidian-cyber',
-    captionStyle: 'tiktok-bounce',
+    captionStyle: 'pill',
     defaultTransition: 'zoom-burst',
     autoSfx: true,
-    sampleTopic: '免费开源！扔一段口播一键出60fps爆款视频的AI工作台实测',
+    sampleTopic: '免费开源！扔一段口播一键出爆款视频的纯本地AI工作台实测',
     featuredBlocks: ['IP17_KineticType', 'IP18_BrowserShowcase', 'IP04_CompareDeck', 'IP16_OutroCTA'],
   },
   {
     id: 'knowledge-card',
     name: '苹果风干货知识卡',
     badge: '小红书高赞',
-    description: '轻盈社论浅色 + 磨砂胶囊字幕 + 丝滑推拉 + 发光时间轴',
+    description: '轻盈社论浅色 + 简约磨砂自然字幕 + 丝滑推拉 + 发光时间轴',
     aspect: '9:16',
     theme: 'mist-editorial',
     captionStyle: 'pill',
@@ -377,39 +380,39 @@ export const SCENE_TEMPLATES: SceneTemplatePreset[] = [
     id: 'hot-commentary',
     name: '热点评述 · 观点暴击',
     badge: '高完播率',
-    description: '高反差暗红撞色 + 粗描边大字 + 高能闪切 + 重低音踩点',
+    description: '高反差暗红撞色 + 电影无框描边自然字幕 + 高能闪切 + 重低音踩点',
     aspect: '9:16',
     theme: 'crimson-viral',
     captionStyle: 'bold-stroke',
     defaultTransition: 'flash-cut',
     autoSfx: true,
-    sampleTopic: '别再花冤枉钱买AI剪辑会员了！这套开源方案把门槛打穿了',
+    sampleTopic: '别再花冤枉钱买AI剪辑会员了！这套纯本地开源方案把门槛打穿了',
     featuredBlocks: ['IP17_KineticType', 'IP02_MythStrike', 'IP12_QuoteImpact', 'IP21_SocialProofWall'],
   },
   {
     id: 'product-launch',
     name: '软件录屏 · 电影级发布',
     badge: 'B站/YouTube',
-    description: '16:9 横屏 + 电影双语底栏 + 玻璃光带擦除 + macOS真机框',
+    description: '16:9 横屏 + 电影中英双语字幕 + 玻璃光带擦除 + macOS真机框',
     aspect: '16:9',
     theme: 'blueprint-lab',
     captionStyle: 'bilingual-cinema',
     defaultTransition: 'wipe-glass',
     autoSfx: true,
-    sampleTopic: '从零搭建全自动 AI 视频剪辑工作台：架构拆解与 60fps 实战演示',
+    sampleTopic: '从零搭建纯本地免费 AI 视频剪辑工作台：架构拆解与实战演示',
     featuredBlocks: ['IP18_BrowserShowcase', 'IP03_FlowPipeline', 'IP09_CodeTerminal', 'IP14_ChecklistQA'],
   },
   {
     id: 'ai-prompt-tutorial',
     name: 'AI 对话实操教学',
     badge: '收藏翻倍',
-    description: '极客翡翠矩阵 + 弹跳字幕 + AI对话气泡实演 + 3D翻卡',
+    description: '极客翡翠矩阵 + 极简底部自然字幕 + AI对话气泡实演 + 3D翻卡',
     aspect: '9:16',
     theme: 'emerald-matrix',
-    captionStyle: 'tiktok-bounce',
+    captionStyle: 'clean-bar',
     defaultTransition: 'flip-card',
     autoSfx: true,
-    sampleTopic: '一句提示词让 AI 帮你自动写分镜、配字幕、做 60fps 动效全实操',
+    sampleTopic: '一句提示词让本地工作台帮你自动写分镜、配字幕、出大片全实操',
     featuredBlocks: ['IP19_ChatBubbleAI', 'IP10_ScreenFocus', 'IP06_KpiMetrics', 'IP16_OutroCTA'],
   },
   {

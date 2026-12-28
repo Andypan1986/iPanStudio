@@ -6,6 +6,7 @@ import {
   Clapperboard,
   Copy,
   Download,
+  FolderOpen,
   FolderOutput,
   Image as ImageIcon,
   Loader2,
@@ -121,10 +122,10 @@ export const OneClickPipelineModal: React.FC<OneClickPipelineModalProps> = ({
               </div>
               <div className="text-xs text-slate-400 font-mono">
                 {isDone
-                  ? '高清 MP4 成片 + 2K 双版封面 + QA 质检 + 4 平台文案 + 剪映草稿已全部备齐'
+                  ? '高清 MP4 成片 + 2K 双版封面 + Auto-QA 质检 + 4 平台文案 + 剪映草稿已全部备齐'
                   : isError
                     ? '请查看下方异常步骤说明'
-                    : '全流程 5 步自动串联，无需手动干预，完成后直接在此验收下载'}
+                    : '100% 纯本地零费用 5 步自动串联（克隆配音 · Rhubarb 8音素口型 · 渲染 · 封面 · 文案）'}
               </div>
             </div>
           </div>
@@ -345,8 +346,16 @@ export const OneClickPipelineModal: React.FC<OneClickPipelineModalProps> = ({
                   )}
                 </div>
 
-                {/* 底部衔接动作：进入专业精剪台微调 */}
+                {/* 底部衔接动作：打开文件夹 / 进入专业精剪台 */}
                 <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-white/10">
+                  {job.projectId && (
+                    <button
+                      onClick={() => api.openProjectFolder(job.projectId, 'renders').catch(() => {})}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-bold text-emerald-300 flex items-center gap-1.5"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" /> 打开成片文件夹
+                    </button>
+                  )}
                   <button
                     onClick={onClose}
                     className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300"
@@ -358,7 +367,7 @@ export const OneClickPipelineModal: React.FC<OneClickPipelineModalProps> = ({
                       onClick={() => onOpenEditor(job.projectId)}
                       className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black flex items-center gap-1.5"
                     >
-                      <Clapperboard className="w-3.5 h-3.5" /> 进入专业工作台继续精剪 →
+                      <Clapperboard className="w-3.5 h-3.5" /> 进入工作台精剪 →
                     </button>
                   )}
                 </div>

@@ -1,162 +1,57 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-iPanStudio 智能 B-Roll 配图检索 & 长视频爆款高能切片引擎
-借鉴 MoneyPrinterTurbo (Pexels/AI B-Roll 自动配画) 与 AutoClip / FunClip (长视频自动识别高能切片)：
-  1. ai-image:      调用阿里云百炼 wan2.6-image 按分镜语义 + 画幅 + 主题风格一键生成零版权高清专属 B-Roll
-  2. stock-search:  优先检索 Pexels 4K 无版权素材（若配置 PEXELS_API_KEY），同时支持检索本地素材库
-  3. auto-clip:     输入长视频 -> 提取全片时间轴字幕 -> Qwen 自动甄选 3~5 段爆款高能切片（含评分/理由/标题）
-  4. extract-clip:  用 FFmpeg 按起止时间精准裁剪高能片段输出 MP4
+iPanStudio 纯本地零费用长视频高能自动切片引擎 (Offline AutoClip)
+完全不依赖任何云端收费 API：
+  1. auto-clip:    离线 faster-whisper 提取全片时间轴字幕 → 按完整语义停顿边界聚合候选段落 →
+                   综合高能关键词、信息密度、节奏紧凑度自动打分甄选 Top N 爆款高能切片；
+  2. extract-clip: 用本地 FFmpeg 按起止时间精准裁剪高能片段输出高清 MP4。
 """
 import argparse
 import json
-import os
 import re
 import subprocess
-import time
-import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import Dict, List
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-
-def _aspect_to_size(aspect: str) -> str:
-    return {
-        "9:16": "768*1344",
-        "16:9": "1344*768",
-        "3:4": "896*1152",
-        "1:1": "1024*1024",
-    }.get(aspect, "1024*1024")
+HIGHLIGHT_KEYWORDS = [
+    "一键", "免费", "开源", "核心", "关键", "秘诀", "爆款", "直接", "实测", "对比",
+    "千万别", "踩坑", "避坑", "降维打击", "提速", "翻倍", "全自动", "最关键", "第一步",
+    "总结", "干货", "神器", "震撼", "省掉", "零成本", "精准", "克隆",
+]
 
 
-def _theme_style_prompt(theme: str) -> str:
-    styles = {
-        "obsidian-cyber": "sleek dark obsidian futuristic tech studio, electric cyan and cobalt rim lighting, ultra crisp 8k editorial photography, clean composition, no text, no watermark",
-        "mist-editorial": "minimalist Apple keynote style bright clean studio photography, soft silver mist gradient lighting, high aesthetic composition, no text, no watermark",
-        "apple-whiteboard": "minimalist pure white studio product photography, soft daylight shadows, clean modern aesthetic, no text, no watermark",
-        "gold-noir": "luxury obsidian black and warm champagne gold cinematic lighting, moody dramatic bokeh, 8k photography, no text, no watermark",
-        "crimson-viral": "high contrast dramatic studio lighting, deep dark slate with vibrant crimson accent glow, cinematic depth of field, no text, no watermark",
-        "blueprint-lab": "architectural cyber blueprint aesthetic, deep royal navy lighting with crisp holographic tech vibe, no text, no watermark",
-        "warm-paper": "warm editorial magazine film photography, soft sunlit cream tones, analog Leica feel, no text, no watermark",
-        "emerald-matrix": "modern dark emerald neon data center studio, crisp green-cyan lighting, ultra sharp cinematic frame, no text, no watermark",
-    }
-    return styles.get(theme, styles["obsidian-cyber"])
+def _score_segment(text: str, dur: float) -> tuple[int, str]:
+    """纯本地高能语段打分器：结合信息密度、数字量化证据与爆款触发词"""
+    score = 72
+    reasons: List[str] = []
 
+    hit_kws = [k for k in HIGHLIGHT_KEYWORDS if k in text]
+    if hit_kws:
+        score += min(16, len(hit_kws) * 5)
+        reasons.append(f"命中高能词「{'/'.join(hit_kws[:2])}」")
 
-def generate_ai_broll(prompt: str, aspect: str, theme: str, output_path: str) -> Dict:
-    """用阿里云百炼 wan2.6-image / wanx2.1 一键生成专属零版权高清 B-Roll"""
-    api_key = os.getenv("DASHSCOPE_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("未检测到 DASHSCOPE_API_KEY 环境变量，请先配置阿里云百炼 API Key")
+    if re.search(r"\d+(?:\.\d+)?\s*(?:%|倍|秒|分钟|帧|万|元|步|款|大|个)", text):
+        score += 7
+        reasons.append("含清晰量化数字")
 
-    out = Path(output_path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    size = _aspect_to_size(aspect)
-    style = _theme_style_prompt(theme)
-    full_prompt = f"{prompt}。画面要求：{style}，禁止出现任何文字、水印或字母。"
+    chars_per_sec = len(text) / max(1.0, dur)
+    if 3.2 <= chars_per_sec <= 6.5:
+        score += 5
+        reasons.append("语速紧凑干货密集")
 
-    # 优先使用已实测可用的 wan2.6-image 同步/异步通用多模态接口
-    url = "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
-    payload = {
-        "model": "wan2.6-image",
-        "input": {
-            "messages": [
-                {
-                    "role": "user",
-                    "content": [{"text": full_prompt}],
-                }
-            ]
-        },
-        "parameters": {
-            "size": size,
-            "n": 1,
-            "prompt_extend": True,
-            "watermark": False,
-        },
-    }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=90) as resp:
-        res_data = json.loads(resp.read().decode("utf-8"))
+    if 15.0 <= dur <= 45.0:
+        score += 4
 
-    # 解析返回图片 URL（兼容 multimodal choices 与 results 结构）
-    img_url = None
-    choices = res_data.get("output", {}).get("choices", [])
-    if choices:
-        for item in choices[0].get("message", {}).get("content", []):
-            if isinstance(item, dict) and item.get("image"):
-                img_url = item["image"]
-                break
-    if not img_url:
-        results = res_data.get("output", {}).get("results", [])
-        if results and results[0].get("url"):
-            img_url = results[0]["url"]
-
-    if not img_url:
-        raise RuntimeError(f"百炼生图未返回有效图片 URL: {json.dumps(res_data, ensure_ascii=False)[:300]}")
-
-    urllib.request.urlretrieve(img_url, str(out))
-    return {
-        "ok": True,
-        "output": str(out),
-        "size": size,
-        "model": "wan2.6-image",
-        "prompt": full_prompt,
-    }
-
-
-def search_stock_broll(query: str, aspect: str = "9:16", per_page: int = 8) -> Dict:
-    """借鉴 MoneyPrinterTurbo：支持 Pexels 4K 无版权视频搜索（需 PEXELS_API_KEY）+ 给出中文关键词提示"""
-    pexels_key = os.getenv("PEXELS_API_KEY", "").strip()
-    orientation = "portrait" if aspect in ("9:16", "3:4") else ("square" if aspect == "1:1" else "landscape")
-    items: List[Dict] = []
-
-    if pexels_key:
-        q = urllib.parse.quote(query)
-        url = f"https://api.pexels.com/videos/search?query={q}&orientation={orientation}&per_page={per_page}"
-        req = urllib.request.Request(url, headers={"Authorization": pexels_key, "User-Agent": "iPanStudio/2.0"})
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        for v in data.get("videos", []):
-            files = sorted(v.get("video_files", []), key=lambda x: abs((x.get("width") or 0) - 1080))
-            if not files:
-                continue
-            best = files[0]
-            items.append(
-                {
-                    "id": str(v.get("id")),
-                    "source": "pexels",
-                    "type": "video",
-                    "title": f"Pexels #{v.get('id')} ({v.get('duration', 0)}s)",
-                    "duration": v.get("duration", 0),
-                    "thumbnail": v.get("image"),
-                    "downloadUrl": best.get("link"),
-                    "width": best.get("width"),
-                    "height": best.get("height"),
-                }
-            )
-        return {"ok": True, "provider": "pexels", "hasPexelsKey": True, "items": items}
-
-    return {
-        "ok": True,
-        "provider": "local-only",
-        "hasPexelsKey": False,
-        "message": "未配置 PEXELS_API_KEY（可免费在 pexels.com/api 申请），已为你准备好「一键 AI 专属配图」与本地素材库检索。",
-        "items": [],
-    }
+    final_score = min(98, max(70, score))
+    reason_str = " · ".join(reasons) if reasons else "语段起止完整，适合直接转竖屏快节奏成片"
+    return final_score, reason_str
 
 
 def analyze_long_video_highlights(input_path: str, work_dir: str, max_clips: int = 4) -> Dict:
-    """借鉴 AutoClip / FunClip：提取长视频时间轴字幕 → Qwen 自动评估挑选 3~5 段黄金爆款切片"""
+    """纯本地离线提取长视频字幕并按完整语句停顿边界自动挑选 Top N 高能爆款切片"""
     from subtitle_engine import transcribe_media
 
     wdir = Path(work_dir)
@@ -171,102 +66,74 @@ def analyze_long_video_highlights(input_path: str, work_dir: str, max_clips: int
     if not captions:
         return {
             "ok": True,
+            "engine": "local-offline",
             "duration_sec": total_dur,
+            "caption_count": 0,
             "clips": [
                 {
                     "id": "clip_1",
                     "title": "开场精华片段",
                     "startSec": 0.0,
                     "endSec": round(min(30.0, max(5.0, total_dur)), 2),
+                    "durationSec": round(min(30.0, max(5.0, total_dur)), 2),
                     "score": 82,
                     "reason": "未检测到明显人声字幕，已默认截取前段高光画面。",
                     "hook": "高能画面精华直出",
                 }
             ],
-            "captions": [],
         }
 
-    # 若视频本身很短（<= 45s），直接给出整段 + 局部切片建议
-    api_key = os.getenv("DASHSCOPE_API_KEY", "").strip()
+    # 按自然停顿边界（不拦腰截断任何一句字幕）将长视频划分为若干完整候选切片（目标 18~38s/段）
+    target_len = min(36.0, max(16.0, total_dur / max(1, min(max_clips + 1, int(total_dur // 22) + 1))))
+    buckets: List[List[Dict]] = []
+    cur_bucket: List[Dict] = []
+
+    for cap in captions:
+        if not cur_bucket:
+            cur_bucket.append(cap)
+            continue
+        seg_dur = float(cap["end"]) - float(cur_bucket[0]["start"])
+        gap = float(cap["start"]) - float(cur_bucket[-1]["end"])
+        if (seg_dur >= target_len and gap >= 0.25) or seg_dur >= target_len + 8.0:
+            buckets.append(cur_bucket)
+            cur_bucket = [cap]
+        else:
+            cur_bucket.append(cap)
+    if cur_bucket:
+        if buckets and (float(cur_bucket[-1]["end"]) - float(cur_bucket[0]["start"])) < 6.0:
+            buckets[-1].extend(cur_bucket)
+        else:
+            buckets.append(cur_bucket)
+
     clips: List[Dict] = []
-
-    if api_key and total_dur > 18:
-        timeline_lines = [f"[{c['start']:.1f}s - {c['end']:.1f}s] {c['text']}" for c in captions[:220]]
-        prompt = (
-            f"你是百万粉短视频金牌剪辑总监。以下是一段总长 {total_dur:.1f} 秒视频的完整时间轴字幕。\n"
-            f"请像 OpusClip / AutoClip 一样，从中精准挑出最多 {max_clips} 段最具爆款潜力的独立片段"
-            f"（每段时长建议 12~60 秒，必须包含完整观点、反差钩子或干货实操，严禁在半句话处截断）。\n"
-            "请严格返回 JSON 数组，每项包含：title(爆款短标题,<=16字), startSec(数字), endSec(数字), "
-            "score(60~99整数), hook(前3秒黄金钩子总结), reason(为何能爆的简短理由)。\n"
-            "时间轴字幕：\n" + "\n".join(timeline_lines)
+    for idx, b in enumerate(buckets, 1):
+        st = max(0.0, float(b[0]["start"]) - 0.15)
+        ed = min(total_dur, float(b[-1]["end"]) + 0.25)
+        dur = max(1.0, ed - st)
+        joined = "，".join([x["text"] for x in b])
+        score, reason = _score_segment(joined, dur)
+        # 挑段内最有冲击力的一句当标题与开场钩子
+        best_line = max(b, key=lambda x: _score_segment(x["text"], 3.0)[0])["text"]
+        clips.append(
+            {
+                "id": f"clip_{idx}",
+                "title": best_line[:16] or f"高能精选片段 #{idx}",
+                "startSec": round(st, 2),
+                "endSec": round(ed, 2),
+                "durationSec": round(dur, 2),
+                "score": score,
+                "hook": b[0]["text"],
+                "reason": reason,
+            }
         )
-        try:
-            payload = json.dumps(
-                {
-                    "model": "qwen-plus",
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0.25,
-                },
-                ensure_ascii=False,
-            ).encode("utf-8")
-            req = urllib.request.Request(
-                "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
-                data=payload,
-                headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            content = data["choices"][0]["message"]["content"]
-            m = re.search(r"\[[\s\S]*\]", content)
-            if m:
-                parsed = json.loads(m.group(0))
-                for idx, item in enumerate(parsed[:max_clips], 1):
-                    st = max(0.0, float(item.get("startSec", 0)))
-                    ed = min(total_dur, float(item.get("endSec", min(total_dur, st + 30))))
-                    if ed - st < 4.0:
-                        ed = min(total_dur, st + 15.0)
-                    clips.append(
-                        {
-                            "id": f"clip_{idx}",
-                            "title": str(item.get("title") or f"高能切片 #{idx}")[:24],
-                            "startSec": round(st, 2),
-                            "endSec": round(ed, 2),
-                            "durationSec": round(ed - st, 2),
-                            "score": int(item.get("score") or 88),
-                            "hook": str(item.get("hook") or ""),
-                            "reason": str(item.get("reason") or "逻辑完整且极具完播张力"),
-                        }
-                    )
-        except Exception:
-            clips = []
-
-    if not clips:
-        # 规则兜底：按时长智能切 1~3 段完整语义片段
-        seg_len = min(35.0, max(12.0, total_dur / max(1, min(max_clips, int(total_dur // 25) + 1))))
-        cur = 0.0
-        idx = 1
-        while cur < total_dur - 3.0 and idx <= max_clips:
-            ed = min(total_dur, cur + seg_len)
-            sub_texts = [c["text"] for c in captions if c["start"] >= cur - 0.5 and c["end"] <= ed + 0.5]
-            clips.append(
-                {
-                    "id": f"clip_{idx}",
-                    "title": (sub_texts[0][:14] if sub_texts else f"高能精选片段 #{idx}"),
-                    "startSec": round(cur, 2),
-                    "endSec": round(ed, 2),
-                    "durationSec": round(ed - cur, 2),
-                    "score": max(78, 94 - idx * 4),
-                    "hook": sub_texts[0] if sub_texts else "开场高能精华",
-                    "reason": "按自然语段边界智能切分，适合直接一键转 9:16 短视频。",
-                }
-            )
-            cur = ed
-            idx += 1
 
     clips.sort(key=lambda x: x["score"], reverse=True)
+    clips = clips[:max_clips]
+    clips.sort(key=lambda x: x["startSec"])
+
     return {
         "ok": True,
+        "engine": "local-offline",
         "input": input_path,
         "duration_sec": total_dur,
         "caption_count": len(captions),
@@ -309,19 +176,8 @@ def extract_video_clip(input_path: str, output_path: str, start_sec: float, end_
 
 
 def main():
-    parser = argparse.ArgumentParser(description="iPanStudio B-Roll 与长视频高能切片引擎")
+    parser = argparse.ArgumentParser(description="iPanStudio 纯本地零费用长视频高能自动切片引擎")
     sub = parser.add_subparsers(dest="cmd", required=True)
-
-    p1 = sub.add_parser("ai-image")
-    p1.add_argument("--prompt", required=True)
-    p1.add_argument("--aspect", default="9:16")
-    p1.add_argument("--theme", default="obsidian-cyber")
-    p1.add_argument("--output", required=True)
-
-    p2 = sub.add_parser("stock-search")
-    p2.add_argument("--query", required=True)
-    p2.add_argument("--aspect", default="9:16")
-    p2.add_argument("--per-page", type=int, default=8)
 
     p3 = sub.add_parser("auto-clip")
     p3.add_argument("--input", required=True)
@@ -335,11 +191,7 @@ def main():
     p4.add_argument("--end", type=float, required=True)
 
     args = parser.parse_args()
-    if args.cmd == "ai-image":
-        out = generate_ai_broll(args.prompt, args.aspect, args.theme, args.output)
-    elif args.cmd == "stock-search":
-        out = search_stock_broll(args.query, args.aspect, args.per_page)
-    elif args.cmd == "auto-clip":
+    if args.cmd == "auto-clip":
         out = analyze_long_video_highlights(args.input, args.work_dir, args.max_clips)
     else:
         out = extract_video_clip(args.input, args.output, args.start, args.end)

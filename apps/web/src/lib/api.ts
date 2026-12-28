@@ -23,7 +23,6 @@ export const api = {
     defaultTransition?: string;
     cutSilence?: boolean;
     voiceEngine?: string;
-    aiTalkingAvatar?: boolean;
     featuredBlocks?: string[];
   }) => {
     const fd = new FormData();
@@ -38,13 +37,19 @@ export const api = {
     if (payload.defaultTransition) fd.append('defaultTransition', payload.defaultTransition);
     if (payload.cutSilence !== undefined) fd.append('cutSilence', String(payload.cutSilence));
     if (payload.voiceEngine) fd.append('voiceEngine', payload.voiceEngine);
-    if (payload.aiTalkingAvatar !== undefined) fd.append('aiTalkingAvatar', String(payload.aiTalkingAvatar));
     if (payload.featuredBlocks?.length) fd.append('featuredBlocks', JSON.stringify(payload.featuredBlocks));
     return req('/api/pipeline/one-click', { method: 'POST', body: fd });
   },
   getJob: (jobId: string) => req(`/api/jobs/${jobId}`),
   listProjects: () => req('/api/projects'),
   getProject: (id: string) => req(`/api/projects/${id}`),
+  deleteProject: (id: string) => req(`/api/projects/${id}`, { method: 'DELETE' }),
+  openProjectFolder: (id: string, sub: 'renders' | 'cover' | 'exports' | '' = 'renders') =>
+    req(`/api/projects/${id}/open-folder`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sub }),
+    }),
   createFromTopic: (payload: any) =>
     req('/api/projects/create-from-topic', {
       method: 'POST',
@@ -75,31 +80,13 @@ export const api = {
     }),
   getVaultMedia: () => req('/api/vault/media'),
   getSfxList: () => req('/api/sfx'),
-  generateTalkingAvatar: (id: string, resolution: '480P' | '720P' = '480P', fps = 30) =>
-    req(`/api/projects/${id}/generate-talking-avatar`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ resolution, fps }),
-    }),
   refreshPhonemes: (id: string) =>
     req(`/api/projects/${id}/refresh-phonemes`, { method: 'POST' }),
-  subtitleAction: (id: string, action: 'polish' | 'bilingual', subtitles: any[]) =>
+  subtitleAction: (id: string, action: 'polish' | 'reflow' | 'bilingual', subtitles: any[]) =>
     req(`/api/projects/${id}/subtitles/action`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, subtitles }),
-    }),
-  generateAiBroll: (id: string, payload: { prompt: string; aspect: string; theme: string }) =>
-    req(`/api/projects/${id}/generate-broll`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    }),
-  searchStockBroll: (query: string, aspect: string) =>
-    req('/api/broll/search', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, aspect }),
     }),
   autoClipAnalyze: (file: File, maxClips = 4) => {
     const fd = new FormData();
@@ -188,6 +175,18 @@ export const api = {
   getFrameAtlas: () => req('/api/frame-atlas'),
   createFromFrameAtlas: (payload: { styleId: string; aspect?: string; theme?: string; fps?: number }) =>
     req('/api/frame-atlas/create-project', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  uploadCustomAvatar: (file: File, label?: string) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    if (label) fd.append('label', label);
+    return req('/api/brand/avatars/upload', { method: 'POST', body: fd });
+  },
+  setActiveAvatar: (payload: { useCustomAvatar: boolean; customImageUrl?: string; customImageLabel?: string }) =>
+    req('/api/brand/active-avatar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
