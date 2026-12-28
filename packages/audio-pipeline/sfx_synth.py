@@ -195,17 +195,91 @@ def synth_success_chord() -> np.ndarray:
     return _norm_stereo(sig_l, sig_r, peak_db=-5.0)
 
 
+def synth_ui_click() -> np.ndarray:
+    """守拙基底主力：低中频实心微动开关点击（卡片弹出/按钮点击/元素落位通用骨架）"""
+    rng = np.random.default_rng(1042)
+    dur = 0.11
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    # 壳体低中频木质/塑料共鸣 + 极短清脆瞬态（不刺耳，耐听厚实）
+    body = np.sin(2 * np.pi * (210 * np.exp(-t * 32) + 125) * t) * np.exp(-t * 68.0)
+    sos = butter(3, [900 / (SR * 0.5), 4200 / (SR * 0.5)], btype="band", output="sos")
+    snap = sosfilt(sos, rng.standard_normal(n)) * np.exp(-t * 140.0) * 0.65
+    # 极轻回弹尾音（约 48ms 处模拟微动释放）
+    rel_t = np.maximum(0.0, t - 0.048)
+    rel_mask = (t >= 0.048).astype(float)
+    release = np.sin(2 * np.pi * 340 * rel_t) * np.exp(-rel_t * 120.0) * rel_mask * 0.22
+    sig = (body * 0.85 + snap + release)
+    return _norm_stereo(sig, np.roll(sig, 6), peak_db=-4.0)
+
+
+def synth_soft_click() -> np.ndarray:
+    """守拙基底主力：柔和轻触落位（适合连续卡片/辅助信息落位，听感柔和不炸耳）"""
+    rng = np.random.default_rng(2042)
+    dur = 0.095
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    body = np.sin(2 * np.pi * (175 * np.exp(-t * 24) + 110) * t) * np.exp(-t * 58.0)
+    sos = butter(2, [550 / (SR * 0.5), 2400 / (SR * 0.5)], btype="band", output="sos")
+    tap = sosfilt(sos, rng.standard_normal(n)) * np.exp(-t * 115.0) * 0.38
+    sig = body * 0.9 + tap
+    return _norm_stereo(sig, np.roll(sig, 4), peak_db=-6.0)
+
+
+def synth_select_confirm() -> np.ndarray:
+    """守拙高频中和层：清脆晶体确认音（前滚入 + 约 135ms 锁定主峰，用于里程碑/定格提亮）"""
+    dur = 0.38
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    # 前导极轻气声起势 + 135ms 主确认晶体泛音（C6 -> G6 清亮但不刺耳）
+    lead = np.sin(2 * np.pi * 784.0 * t) * np.exp(-((t - 0.045) / 0.025) ** 2) * 0.24
+    dt = np.maximum(0.0, t - 0.132)
+    mask = (t >= 0.132).astype(float)
+    attack = (1 - np.exp(-dt * 280.0)) * np.exp(-dt * 15.0) * mask
+    hi = (
+        np.sin(2 * np.pi * 1318.5 * dt) * 0.72
+        + np.sin(2 * np.pi * 1975.5 * dt) * 0.34
+        + np.sin(2 * np.pi * 2637.0 * dt) * 0.15
+    ) * attack
+    sig_l = lead + hi
+    sig_r = lead * 0.92 + np.roll(hi, 14) * 1.04
+    return _norm_stereo(sig_l, sig_r, peak_db=-5.5)
+
+
+def synth_paper_slap() -> np.ndarray:
+    """守拙活版油墨剪纸专用：厚实纸片拍下 + 轻柔纤维摩擦尾声"""
+    rng = np.random.default_rng(3042)
+    dur = 0.26
+    n = int(SR * dur)
+    t = np.linspace(0, dur, n, endpoint=False)
+    noise = rng.standard_normal(n)
+    # 纸张滑入摩擦（0~0.09s）+ 拍平厚重落纸声（0.085s 峰值）
+    sos_brush = butter(2, [900 / (SR * 0.5), 5200 / (SR * 0.5)], btype="band", output="sos")
+    brush = sosfilt(sos_brush, noise) * np.exp(-((t - 0.055) / 0.036) ** 2) * 0.45
+    sos_thump = butter(2, [140 / (SR * 0.5), 1150 / (SR * 0.5)], btype="band", output="sos")
+    thump = sosfilt(sos_thump, noise) * np.exp(-((t - 0.092) / 0.022) ** 2) * 0.95
+    sub = np.sin(2 * np.pi * (145 * np.exp(-np.maximum(0.0, t - 0.085) * 28) + 68) * t) * np.exp(
+        -((t - 0.092) / 0.024) ** 2
+    ) * 0.55
+    sig = brush + thump + sub
+    return _norm_stereo(sig, np.roll(sig, 22) * 0.94, peak_db=-4.5)
+
+
 SFX_RECIPES: List[Dict] = [
-    {"id": "whoosh_fast", "name": "疾风转场 Whoosh", "category": "转场", "desc": "高频切镜疾风呼啸，适合快节奏滑入/冲焦", "fn": lambda: _swept_noise_whoosh(0.36, 280, 3200, 0.48, 11)},
-    {"id": "whoosh_soft", "name": "丝滑空气过渡", "category": "转场", "desc": "柔和低噪空气流，适合苹果风/社论风叠化", "fn": lambda: _swept_noise_whoosh(0.48, 180, 1650, 0.50, 22)},
+    {"id": "whoosh_fast", "name": "疾风转场 Whoosh", "category": "基底·转场", "desc": "高频切镜疾风呼啸，适合快节奏滑入/冲焦", "fn": lambda: _swept_noise_whoosh(0.36, 280, 3200, 0.48, 11)},
+    {"id": "whoosh_soft", "name": "丝滑空气过渡", "category": "基底·转场", "desc": "柔和低噪空气流，适合苹果风/社论风叠化", "fn": lambda: _swept_noise_whoosh(0.48, 180, 1650, 0.50, 22)},
+    {"id": "ui_click", "name": "守拙微动点击 Click", "category": "基底·触发", "desc": "低中频实心开关触感，卡片弹出/鼠标点击/元素落位首选骨架", "fn": synth_ui_click},
+    {"id": "soft_click", "name": "柔和落位轻碰 Soft", "category": "基底·触发", "desc": "偏暗克制轻点，适合密集列表后半段与辅助卡片落位", "fn": synth_soft_click},
+    {"id": "paper_slap", "name": "活版剪纸拍落 Paper", "category": "基底·质感", "desc": "纸张纤维摩擦+厚实拍平声，专配 IP25 活版油墨剪纸拼贴", "fn": synth_paper_slap},
+    {"id": "select_confirm", "name": "焦点锁定提亮 Select", "category": "高频·中和", "desc": "135ms 晶体确认峰，克制用于里程碑定格帧中和低频厚重感", "fn": synth_select_confirm},
     {"id": "pop_bubble", "name": "气泡弹出 Pop", "category": "提示", "desc": "轻快气泡弹跳，适合要点卡片/AI对话气泡弹出", "fn": synth_pop_bubble},
-    {"id": "ding_chime", "name": "重点高亮 Ding", "category": "强调", "desc": "清脆泛音铃响，适合 KPI 数字与核心结论点亮", "fn": synth_ding_chime},
-    {"id": "shutter_snap", "name": "相机快门 Snap", "category": "转场", "desc": "干脆快门双响，适合闪切/录屏抓拍/对比切换", "fn": synth_shutter_snap},
+    {"id": "ding_chime", "name": "重点高亮 Ding", "category": "高频·强调", "desc": "清脆泛音铃响，适合 KPI 数字与核心结论点亮", "fn": synth_ding_chime},
+    {"id": "shutter_snap", "name": "相机快门 Snap", "category": "基底·转场", "desc": "干脆快门双响，适合闪切/录屏抓拍/对比切换", "fn": synth_shutter_snap},
     {"id": "glitch_hit", "name": "赛博脉冲 Glitch", "category": "科技", "desc": "极客电子故障冲击，适合代码终端与痛点划除", "fn": synth_glitch_hit},
     {"id": "riser_whoosh", "name": "悬念抬升 Riser", "category": "情绪", "desc": "情绪蓄力抬升，适合揭晓真相与大招前奏", "fn": synth_riser_whoosh},
     {"id": "bass_drop", "name": "电影重低音 Drop", "category": "爆点", "desc": "电影级 Sub-Bass 砸字冲击，适合巨型金句开场", "fn": synth_bass_drop},
-    {"id": "type_click", "name": "机械键盘敲击", "category": "实操", "desc": "清脆键帽敲击声，适合代码终端与打字机动画", "fn": synth_type_click},
-    {"id": "success_chord", "name": "达成和弦 Chime", "category": "收尾", "desc": "温暖 Cmaj9 成就和弦，适合 QA 验收与三连结尾", "fn": synth_success_chord},
+    {"id": "type_click", "name": "机械键盘敲击", "category": "基底·实操", "desc": "清脆键帽敲击声，适合代码终端与打字机动画", "fn": synth_type_click},
+    {"id": "success_chord", "name": "达成和弦 Chime", "category": "高频·收尾", "desc": "温暖 Cmaj9 成就和弦，适合 QA 验收与三连结尾", "fn": synth_success_chord},
 ]
 
 

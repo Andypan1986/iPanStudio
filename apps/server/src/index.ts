@@ -474,6 +474,94 @@ app.put('/api/projects/:id/storyboard', (req, res) => {
   res.json({ ok: true });
 });
 
+/** VibeMotion 版本快照：列出历史版本用于左右对比与一键回退 */
+app.get('/api/projects/:id/snapshots', (req, res) => {
+  try {
+    const projectId = path.basename(String(req.params.id));
+    const snapDir = path.join(PROJECTS_DIR, projectId, 'snapshots');
+    if (!fs.existsSync(snapDir)) return res.json({ ok: true, snapshots: [] });
+    const files = fs
+      .readdirSync(snapDir)
+      .filter((f) => f.endsWith('.json'))
+      .sort()
+      .reverse();
+    const snapshots = files
+      .map((f) => readJsonSafe<any>(path.join(snapDir, f), null))
+      .filter(Boolean);
+    res.json({ ok: true, snapshots });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** VibeMotion 版本快照：保存当前工程版本（保留最近 20 个） */
+app.post('/api/projects/:id/snapshots', (req, res) => {
+  try {
+    const projectId = path.basename(String(req.params.id));
+    const projDir = path.join(PROJECTS_DIR, projectId);
+    if (!fs.existsSync(projDir)) return res.status(404).json({ ok: false, error: '工程不存在' });
+    const snapDir = path.join(projDir, 'snapshots');
+    ensureDir(snapDir);
+
+    const storyboard = req.body?.storyboard || readJsonSafe<any>(path.join(projDir, 'storyboard.json'), null);
+    if (!storyboard) return res.status(400).json({ ok: false, error: '缺少 storyboard 数据' });
+
+    const existingCount = fs.readdirSync(snapDir).filter((f) => f.endsWith('.json')).length;
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const snapId = `snap_${stamp}_${uuidv4().slice(0, 4)}`;
+    const label = String(req.body?.label || '').trim() || `v${existingCount + 1} · ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const sceneCount = Array.isArray(storyboard.scenes) ? storyboard.scenes.length : 0;
+    const totalDurationSec = Number(
+      storyboard.totalDurationSec ||
+        (Array.isArray(storyboard.scenes)
+          ? storyboard.scenes.reduce((a: number, s: any) => a + (Number(s.durationSec) || 4), 0)
+          : 0)
+    );
+
+    const snapshot = {
+      id: snapId,
+      label,
+      createdAt: now.toISOString(),
+      sceneCount,
+      totalDurationSec: Number(totalDurationSec.toFixed(2)),
+      storyboard,
+    };
+    writeJson(path.join(snapDir, `${snapId}.json`), snapshot);
+
+    // 保留最近 20 个快照，避免目录无限膨胀
+    const allFiles = fs
+      .readdirSync(snapDir)
+      .filter((f) => f.endsWith('.json'))
+      .sort()
+      .reverse();
+    for (const stale of allFiles.slice(20)) {
+      try {
+        fs.unlinkSync(path.join(snapDir, stale));
+      } catch {}
+    }
+
+    res.json({ ok: true, snapshot });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** VibeMotion 版本快照：删除指定快照 */
+app.delete('/api/projects/:id/snapshots/:snapId', (req, res) => {
+  try {
+    const projectId = path.basename(String(req.params.id));
+    const snapId = path.basename(String(req.params.snapId)).replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!snapId) return res.status(400).json({ ok: false, error: '无效快照 ID' });
+    const fp = path.join(PROJECTS_DIR, projectId, 'snapshots', `${snapId}.json`);
+    if (fs.existsSync(fp)) fs.unlinkSync(fp);
+    res.json({ ok: true });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
 /** 首页直接拖入一段口播视频/音频 → 一键创建工程 + 去气口 + 字幕 + 平滑口型包络 + 配套动效分镜 */
 app.post('/api/projects/create-from-narration', upload.single('media'), async (req, res) => {
   let createdProjDir: string | null = null;

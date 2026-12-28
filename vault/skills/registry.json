@@ -49,11 +49,11 @@
   },
   {
     "id": "procedural-sfx-sound-design",
-    "name": "10款广播级零版权 SFX 自动踩点音效库",
+    "name": "14款广播级零版权 SFX 自动踩点音效库（守拙双频平衡）",
     "category": "音频与声纹",
-    "origin": "github-distilled (Video Shotcraft)",
-    "summary": "纯本地 DSP 合成 48kHz 立体声 Whoosh / Pop / Ding / Shutter / Glitch / BassDrop / Chime，切镜按积木类型自动踩点发声",
-    "tags": ["SFX音效", "踩点", "零版权"]
+    "origin": "github-distilled (Video Shotcraft / Shouzhuo-SFX-skill)",
+    "summary": "纯本地 DSP 合成 48kHz 立体声 14 款音效（含守拙物理点击 ui_click / soft_click / 活版拍纸 paper_slap / 晶体中和 select_confirm + Whoosh / Pop / Ding / Shutter / Glitch / BassDrop），切镜按双频黄金比例自动踩点",
+    "tags": ["SFX音效", "双频平衡", "守拙", "零版权"]
   },
   {
     "id": "auto-editor-smart-cut",
@@ -73,11 +73,11 @@
   },
   {
     "id": "remotion-60fps-motion-blocks",
-    "name": "Remotion 24款电影级动效积木 + 6大转场引擎",
+    "name": "Remotion 26款电影级动效积木 + 6大转场引擎",
     "category": "动效与渲染",
-    "origin": "github-distilled (Remotion Scenes / Video Shotcraft / Frame Atlas)",
-    "summary": "24款 React 弹簧动效积木（含爆款吸收 IP23 画风志瀑布流矩阵墙、IP24 编号聚光灯色板卡、动能暴击大字、3D浏览器框、AI对话气泡、时间轴、评论墙、B-Roll）+ 6大电影转场",
-    "tags": ["Remotion", "24款积木", "6大转场", "60fps", "IP23", "IP24"]
+    "origin": "github-distilled (Remotion Scenes / Video Shotcraft / Frame Atlas / Shouzhuo / VibeMotion)",
+    "summary": "26款 React 弹簧动效积木（含守拙活版拼贴卡 IP25、派大鑫 VibeMotion 桌面舞台 IP26、全屏物理鼠标覆层 ShouzhuoCursor、画风志瀑布流 IP23、编号聚光灯 IP24、动能暴击大字、3D浏览器框、B-Roll）+ 6大电影转场",
+    "tags": ["Remotion", "26款积木", "6大转场", "60fps", "IP25", "IP26"]
   },
   {
     "id": "kinetic-bilingual-captions",
@@ -142,5 +142,29 @@
     "origin": "github-integrated",
     "summary": "离线内置 Hailey 画风志 32 种动画画风、33 张参考图、6色实测色板、103 组提示词与 13 条动态建议，直通 IP23/IP24 分镜",
     "tags": ["Frame Atlas", "32种画风", "提示词", "色板", "离线图鉴"]
+  },
+  {
+    "id": "shouzhuo-cursor-physics",
+    "name": "守拙物理鼠标动效引擎 (Shouzhuo Cursor)",
+    "category": "动效与渲染",
+    "origin": "github-distilled (@守拙Shouzhuo Shouzhuo-Cursor-Skill)",
+    "summary": "微弧二次贝塞尔轨迹、三档经典贝塞尔曲线(approach/strike/exit)、速度自适应倾角、4帧0.82x点击回弹与120Hz二阶弹簧水平跟随名牌，支持任意镜头一键叠加",
+    "tags": ["守拙", "鼠标动效", "物理曲线", "点击回弹", "名牌跟随"]
+  },
+  {
+    "id": "shouzhuo-sfx-and-ink-collage",
+    "name": "守拙双层频段 SFX 配音 & 活版油墨剪纸拼贴",
+    "category": "音频与视觉",
+    "origin": "github-distilled (@守拙Shouzhuo SFX-skill & ink-collage)",
+    "summary": "70~85%低中频实体基底(whoosh/ui_click/soft_click/paper_slap) + ≤30%高频中和点睛(select_confirm)配比法则，配套 IP25 活版剪纸拼贴卡(15fps入场+8fps折角微颤+4套古法色板)",
+    "tags": ["守拙", "双层SFX", "油墨剪纸", "IP25", "15fps定格"]
+  },
+  {
+    "id": "paidaxin-vibemotion-workflow",
+    "name": "派大鑫 VibeMotion 审片改稿与桌面舞台工作流",
+    "category": "效率与工作流",
+    "origin": "douyin-distilled (派大鑫 Ep.43 我的VibeMotion动画工作流)",
+    "summary": "开源标杆蒸馏→SRT真实语速驱动→实时监视器逐帧批注→一键复制结构化AI改稿指令→版本快照左右对比，配套 IP26 桌面演示舞台与 call-pip 通话悬浮主播窗",
+    "tags": ["VibeMotion", "派大鑫", "逐帧批注", "AI改稿", "左右对比", "IP26"]
   }
 ]

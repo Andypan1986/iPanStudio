@@ -13,7 +13,7 @@ export const BrandCenterView: React.FC<{ onNotify: (msg: string) => void }> = ({
         <div>
           <h1 className="text-lg font-black text-white tracking-tight">我的品牌与免费资产中心</h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            纯本地零费用：Frame Atlas 32款人物画风库、专属克隆声纹、舒缓口型 3D 主播、22款动效与 10款 SFX 音效
+            纯本地零费用：Frame Atlas 32款人物画风库、专属克隆声纹、舒缓口型 3D 主播、26款动效与 14款 SFX 音效
           </p>
         </div>
 

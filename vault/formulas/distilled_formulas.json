@@ -1,5 +1,108 @@
 [
   {
+    "id": "formula_paidaxin_vibemotion",
+    "source_title": "第43集 | 我的VibeMotion 动画工作流（派大鑫）",
+    "source_platform": "douyin",
+    "source_url": "https://www.douyin.com/video/7723944228574210275",
+    "source_metrics": {
+      "author": "派大鑫",
+      "followers": 15500,
+      "likes": 262,
+      "favorites": 219,
+      "shares": 58,
+      "comments": 24,
+      "duration_sec": 183,
+      "publish_date": "2026-12-27 11:28",
+      "favorite_to_like_ratio": 0.84,
+      "share_to_like_ratio": 0.22,
+      "hashtags": ["#vibecoding", "#vibemotion", "#ai剪辑"]
+    },
+    "pacing": {
+      "duration_sec": 183,
+      "aspect": "3:4",
+      "avg_shot_length_sec": 4.2,
+      "pace_grade": "高收藏教程节奏 · 三段痛点自问自答"
+    },
+    "distilled": {
+      "formula_name": "三连灵魂拷问 + 开源蒸馏建Skill + SRT真语速驱动 + 自研审片工具实演",
+      "hook_type": "评论区高频追问交作业 + 成品倒推工作流",
+      "hook_template": "上期发完教程，评论区全在问视频里的动画怎么做出来的？今天把整套 VibeMotion 工作流和踩过的坑一次性交出来！",
+      "why_viral": [
+        "收藏赞比高达 84%，核心是用『3 个创作者必踩痛点自问自答』串起全片：如何有设计感？如何跟口播节奏？如何解决反复改稿等渲染？",
+        "画面采用轻盈蓝白渐变 macOS 桌面画布 + 左上角圆角通话风 PiP 人物窗，既有真人陪伴感又绝不遮挡核心演示界面",
+        "直接亮出杀手级提效闭环：实时预览 + 逐帧评论 + 一键复制修改意见给 AI + 新旧版本左右对比，引发评论区疯狂『求 Skill / 求预览工具』"
+      ],
+      "emotion_curve": "悬念交作业 -> 痛点拆解(平庸第一版) -> 开源蒸馏破局 -> SRT声画同步惊叹 -> 实时审片工具王炸 -> 求Skill三连",
+      "recommended_blocks": [
+        "IP26_VibeDesktopStage",
+        "IP25_InkCollageCard",
+        "IP03_FlowPipeline",
+        "IP19_ChatBubbleAI",
+        "IP08_BeforeAfter",
+        "IP16_OutroCTA"
+      ],
+      "recommended_theme": "mist-editorial",
+      "cover_recipe": {
+        "template": "C02_AppleEditorial",
+        "headline_top": "我的 VibeMotion",
+        "headline_focus": "AI 动画工作流",
+        "headline_bottom": "开源蒸馏 · SRT驱动 · 逐帧批注一键改稿",
+        "badge": "VibeCoding · 60FPS"
+      },
+      "skills_extracted": [
+        "三段灵魂拷问结构（设计感 / 节奏同步 / 改稿效率），每段给出一张视觉图解 + 一套落地工具",
+        "迭代话术：『第一版太平了，学习下这个视频的分镜和转场。保留我的内容，重做一版。』",
+        "左上角通话风 PiP 主播窗 (call-pip) + macOS 轻盈桌面演示舞台 (IP26)",
+        "逐帧批注 -> 一键复制 AI 改稿指令 -> 左右版本对比的工程化闭环"
+      ]
+    },
+    "created_at": "2026-12-28T02:15:00"
+  },
+  {
+    "id": "formula_shouzhuo_code_motion",
+    "source_title": "守拙 Shouzhuo 代码动画四件套（鼠标物理 / 双层SFX / 活版剪纸 / 240Hz弹簧）",
+    "source_platform": "github",
+    "source_url": "https://github.com/Shouzhuo03",
+    "pacing": {
+      "duration_sec": 60,
+      "aspect": "9:16",
+      "avg_shot_length_sec": 3.4,
+      "pace_grade": "极致物理质感 · 视听毫秒咬合"
+    },
+    "distilled": {
+      "formula_name": "微弧物理鼠标 + 15fps活版剪纸停帧 + 基底/高频双层SFX配音",
+      "hook_type": "强质感手工/桌面微交互直击（0.5秒建立高级审美锚点）",
+      "hook_template": "为什么别人用代码做的动画丝滑得像电影，你的却像僵硬 PPT？差就差在这 3 条物理曲线和双层音效配比！",
+      "why_viral": [
+        "用真实物理细节（二次贝塞尔微弧、速度自适应倾角、4帧0.82x零过冲点击、120Hz弹簧名牌滞后）瞬间拉开与普通模板的质感代差",
+        "活版油墨剪纸贴片采用 15fps 截短入场 + 8fps 折角定格微颤，与 60fps 丝滑运镜形成高级视觉节奏反差",
+        "SFX 严格遵循 70-85% 低中频实体基底 + ≤30% 高频点睛中和，彻底杜绝普通 AI 视频满屏尖锐叮咚噪音的廉价感"
+      ],
+      "emotion_curve": "审美震慑 -> 细节拆解 -> 声画咬合爽感 -> 公式复刻 -> 收藏复用",
+      "recommended_blocks": [
+        "IP25_InkCollageCard",
+        "IP26_VibeDesktopStage",
+        "IP09_CodeTerminal",
+        "IP08_BeforeAfter",
+        "IP16_OutroCTA"
+      ],
+      "recommended_theme": "warm-paper",
+      "cover_recipe": {
+        "template": "C05_HeadlinePoster",
+        "headline_top": "代码动效高级感",
+        "headline_focus": "守拙物理法则",
+        "headline_bottom": "灵动鼠标 · 双层SFX · 活版油墨剪纸",
+        "badge": "Shouzhuo Craft · 60FPS"
+      },
+      "skills_extracted": [
+        "守拙物理鼠标：approach(0.48s)/strike(0.56s)/exit(0.36s) + arcBias 0.16 + 4档速度倾角 + 4帧0.82x点击回弹",
+        "双层频段 SFX：whoosh/ui_click/soft_click/paper_slap 占 70-85%，select_confirm 高频中和 ≤ 30%",
+        "活版油墨剪纸：4套古法色板 + [关键词]异色剪纸补丁 + 15fps截短入场 + 8fps折角微颤"
+      ]
+    },
+    "created_at": "2026-12-28T02:15:00"
+  },
+  {
     "id": "formula_frame_atlas_32styles",
     "source_title": "第51集 | 32 种动画画风，连提示词都给你配好了（晚川）",
     "source_platform": "douyin",

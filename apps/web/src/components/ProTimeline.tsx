@@ -1,6 +1,6 @@
 import React from 'react';
-import { MOTION_BLOCK_CATALOG, SceneItem, SubtitleItem } from '@ipanstudio/remotion-engine';
-import { Film, Mic, Plus, Type, Volume2 } from 'lucide-react';
+import { FrameReviewComment, MOTION_BLOCK_CATALOG, SceneItem, SubtitleItem } from '@ipanstudio/remotion-engine';
+import { Film, Mic, MousePointer2, Plus, Type, Volume2 } from 'lucide-react';
 
 interface ProTimelineProps {
   scenes: SceneItem[];
@@ -10,8 +10,10 @@ interface ProTimelineProps {
   hasAudio: boolean;
   bgmName?: string;
   lufs?: number;
+  reviewComments?: FrameReviewComment[];
   onSelectScene: (idx: number) => void;
   onSeekSec: (sec: number) => void;
+  onJumpComment?: (c: FrameReviewComment) => void;
   onAddScene: () => void;
 }
 
@@ -26,8 +28,8 @@ const CLIP_PALETTE = [
 
 /**
  * 剪映专业版 / Final Cut Pro 风格三层多轨可视化时间轴：
- * - 顶部时间标尺 (00:00 ~ 总时长)
- * - V1 画面分镜轨（按真实秒数占比排布，标注积木、素材与切镜 SFX）
+ * - 顶部时间标尺 (00:00 ~ 总时长) + 逐帧审片批注锚点
+ * - V1 画面分镜轨（按真实秒数占比排布，标注积木、物理鼠标与切镜 SFX）
  * - T1 动态字幕轨（精确按时间戳映射，点任意句定位预览）
  * - A1 主干音轨 / BGM 轨（展示响度与混音状态）
  */
@@ -39,13 +41,16 @@ export const ProTimeline: React.FC<ProTimelineProps> = ({
   hasAudio,
   bgmName,
   lufs,
+  reviewComments = [],
   onSelectScene,
   onSeekSec,
+  onJumpComment,
   onAddScene,
 }) => {
   const safeTotal = Math.max(1, totalSec);
   const tickCount = Math.min(12, Math.max(4, Math.ceil(safeTotal / 5)));
   const ticks = Array.from({ length: tickCount + 1 }, (_, i) => (safeTotal * i) / tickCount);
+  const openComments = reviewComments.filter((c) => !c.resolved);
 
   const fmtTime = (sec: number) => {
     const m = Math.floor(sec / 60);
@@ -62,6 +67,9 @@ export const ProTimeline: React.FC<ProTimelineProps> = ({
           <span>总长 {fmtTime(safeTotal)} ({safeTotal.toFixed(1)}s)</span>
           <span>· {scenes.length} 镜</span>
           <span>· {subtitles.length} 条字幕</span>
+          {openComments.length > 0 && (
+            <span className="text-amber-300 font-bold">· {openComments.length} 条待改批注</span>
+          )}
         </div>
         <button
           onClick={onAddScene}
@@ -71,7 +79,7 @@ export const ProTimeline: React.FC<ProTimelineProps> = ({
         </button>
       </div>
 
-      {/* 时间刻度尺 */}
+      {/* 时间刻度尺 + 逐帧审片批注圆点 */}
       <div className="flex items-center pl-[88px] pr-1 mb-1.5">
         <div className="relative flex-1 h-4 border-b border-white/10">
           {ticks.map((t, i) => (
@@ -84,6 +92,18 @@ export const ProTimeline: React.FC<ProTimelineProps> = ({
               {fmtTime(t)}
             </button>
           ))}
+          {openComments.map((c) => {
+            const pct = Math.max(0.5, Math.min(99.5, (c.timeSec / safeTotal) * 100));
+            return (
+              <button
+                key={c.id}
+                onClick={() => (onJumpComment ? onJumpComment(c) : onSeekSec(c.timeSec))}
+                style={{ left: `${pct}%` }}
+                title={`批注 @ ${fmtTime(c.timeSec)} (${c.timeSec.toFixed(1)}s) · ${c.text}`}
+                className="absolute -bottom-1.5 -translate-x-1/2 w-3 h-3 rounded-full bg-amber-400 border-2 border-[#0D1018] shadow-[0_0_8px_rgba(251,191,36,0.9)] hover:scale-125 transition z-20"
+              />
+            );
+          })}
         </div>
       </div>
 
@@ -100,6 +120,7 @@ export const ProTimeline: React.FC<ProTimelineProps> = ({
               const isSel = idx === selectedIdx;
               const meta = MOTION_BLOCK_CATALOG.find((b) => b.id === sc.block);
               const palette = CLIP_PALETTE[idx % CLIP_PALETTE.length];
+              const hasCursor = Boolean(sc.cursorCue?.enabled || sc.block === 'IP26_VibeDesktopStage');
               return (
                 <button
                   key={sc.id || idx}
@@ -113,8 +134,16 @@ export const ProTimeline: React.FC<ProTimelineProps> = ({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1 text-[10px] font-mono font-bold">
-                    <span className="truncate">
-                      {idx + 1}. {meta?.code || 'IP'}
+                    <span className="truncate flex items-center gap-1">
+                      <span>
+                        {idx + 1}. {meta?.code || 'IP'}
+                      </span>
+                      {hasCursor && (
+                        <MousePointer2
+                          className="w-2.5 h-2.5 text-amber-300 shrink-0"
+                          aria-label="守拙物理鼠标"
+                        />
+                      )}
                     </span>
                     <span className="shrink-0 opacity-75">{sc.durationSec?.toFixed(1)}s</span>
                   </div>

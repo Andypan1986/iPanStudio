@@ -38,11 +38,14 @@ function resolveAutoDirector(
   if (block === 'IP16_OutroCTA') {
     return { pos: isPortrait ? 'center-stage' : 'center-right', shape: 'cutout', scale: isPortrait ? 1.32 : 1.38 };
   }
+  if (block === 'IP26_VibeDesktopStage') {
+    return { pos: 'top-left', shape: 'call-pip', scale: isPortrait ? 0.92 : 0.95 };
+  }
   if (block === 'IP18_BrowserShowcase' || block === 'IP10_ScreenFocus' || block === 'IP22_FullBleedBroll') {
     return { pos: 'bottom-right', shape: 'squircle', scale: 0.94 };
   }
-  if (block === 'IP12_QuoteImpact' || block === 'IP17_KineticType') {
-    return { pos: 'bottom-right', shape: 'portrait-card', scale: 1.12 };
+  if (block === 'IP12_QuoteImpact' || block === 'IP17_KineticType' || block === 'IP25_InkCollageCard') {
+    return { pos: 'bottom-right', shape: 'portrait-card', scale: 1.06 };
   }
   if (block === 'IP05_AudioSpectrum' || block === 'IP06_KpiMetrics') {
     return { pos: 'bottom-right', shape: 'hexagon', scale: 1.04 };
@@ -76,6 +79,9 @@ function getPoseForScene(
   if (shape === 'cutout') {
     baseW = isPortrait ? 310 : 340;
     baseH = isPortrait ? 410 : 450;
+  } else if (shape === 'call-pip') {
+    baseW = isPortrait ? 204 : 210;
+    baseH = isPortrait ? 250 : 258;
   } else if (shape === 'portrait-card') {
     baseW = isPortrait ? 245 : 240;
     baseH = isPortrait ? 320 : 315;
@@ -102,6 +108,9 @@ function getPoseForScene(
   } else if (pos === 'bottom-right') {
     xPct = isPortrait ? 80 : 86;
     yPct = isPortrait ? 73 : 74;
+  } else if (pos === 'top-left') {
+    xPct = isPortrait ? 16 : 9;
+    yPct = isPortrait ? 15.5 : 23;
   } else if (pos === 'top-right') {
     xPct = isPortrait ? 81 : 87;
     yPct = isPortrait ? 22 : 26;
@@ -222,6 +231,13 @@ export const DynamicStageAvatar: React.FC<{ storyboard: StoryboardData }> = ({ s
         : 'linear-gradient(180deg, #FFFFFF 0%, #E2E8F0 100%)',
       boxShadow: `0 24px 58px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.22)`,
     };
+  } else if (shape === 'call-pip') {
+    frameStyle = {
+      borderRadius: 24,
+      border: `2px solid ${isSpeaking ? 'rgba(56,189,248,0.85)' : 'rgba(255,255,255,0.18)'}`,
+      background: 'linear-gradient(180deg, #161C2A 0%, #0C101A 100%)',
+      boxShadow: `0 20px 46px rgba(0,0,0,0.52), 0 0 ${isSpeaking ? 22 : 8}px rgba(56,189,248,0.28)`,
+    };
   } else if (shape === 'portrait-card' || shape === 'cinema-hero') {
     frameStyle = {
       borderRadius: 32,
@@ -255,6 +271,8 @@ export const DynamicStageAvatar: React.FC<{ storyboard: StoryboardData }> = ({ s
   const mouthFrames = storyboard.avatar.mouthFrames;
   const hasOldMouth = Boolean(mouthFrames && mouthFrames.length === 4);
   const mouthIdx = openVal < 0.08 ? 0 : openVal < 0.36 ? 1 : openVal < 0.78 ? 2 : 2;
+  const callMin = String(Math.floor(tSec / 60)).padStart(2, '0');
+  const callSec = String(Math.floor(tSec % 60)).padStart(2, '0');
 
   const renderVisualBody = () => {
     // 优先级 0：用户从 Frame Atlas 画风人物库或本地上传的自定义人物形象！
@@ -352,10 +370,111 @@ export const DynamicStageAvatar: React.FC<{ storyboard: StoryboardData }> = ({ s
         }}
       >
         {renderVisualBody()}
+
+        {/* 派大鑫风视频通话悬浮卡顶/底微交互 UI */}
+        {shape === 'call-pip' && (
+          <>
+            <div
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                padding: '9px 12px',
+                background: 'linear-gradient(180deg, rgba(6,10,18,0.86) 0%, transparent 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                fontFamily: FONT_STACK_MONO,
+                fontSize: 12,
+                fontWeight: 800,
+                color: '#F8FAFC',
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    background: isSpeaking ? '#10B981' : '#38BDF8',
+                  }}
+                />
+                {storyboard.avatar.name || 'iPan AI'}
+              </span>
+              <span style={{ color: '#94A3B8' }}>
+                {callMin}:{callSec}
+              </span>
+            </div>
+            <div
+              style={{
+                position: 'absolute',
+                bottom: 0,
+                left: 0,
+                right: 0,
+                padding: '10px 14px',
+                background: 'linear-gradient(0deg, rgba(6,10,18,0.92) 0%, transparent 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 10,
+              }}
+            >
+              <span
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: '50%',
+                  background: isSpeaking ? 'rgba(16,185,129,0.28)' : 'rgba(255,255,255,0.14)',
+                  border: `1px solid ${isSpeaking ? '#10B981' : 'rgba(255,255,255,0.2)'}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#FFFFFF',
+                  fontSize: 11,
+                }}
+              >
+                🎙
+              </span>
+              <span
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: '50%',
+                  background: 'rgba(255,255,255,0.14)',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#FFFFFF',
+                  fontSize: 11,
+                }}
+              >
+                📹
+              </span>
+              <span
+                style={{
+                  width: 28,
+                  height: 24,
+                  borderRadius: 99,
+                  background: '#EF4444',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#FFFFFF',
+                  fontSize: 10,
+                  fontWeight: 900,
+                }}
+              >
+                ✕
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       {/* 精致灵动声波胶囊徽标 */}
-      {!isCutout && shape !== 'hexagon' && (
+      {!isCutout && shape !== 'hexagon' && shape !== 'call-pip' && (
         <div
           style={{
             position: 'absolute',

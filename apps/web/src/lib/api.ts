@@ -114,6 +114,15 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(storyboard),
     }),
+  listSnapshots: (id: string) => req(`/api/projects/${id}/snapshots`),
+  createSnapshot: (id: string, label: string, storyboard: any) =>
+    req(`/api/projects/${id}/snapshots`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label, storyboard }),
+    }),
+  deleteSnapshot: (id: string, snapId: string) =>
+    req(`/api/projects/${id}/snapshots/${encodeURIComponent(snapId)}`, { method: 'DELETE' }),
   voiceStoryboard: (id: string, payload: any) =>
     req(`/api/projects/${id}/voice`, {
       method: 'POST',

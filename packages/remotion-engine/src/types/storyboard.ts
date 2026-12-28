@@ -34,7 +34,9 @@ export type MotionBlockId =
   | 'IP21_SocialProofWall'
   | 'IP22_FullBleedBroll'
   | 'IP23_StyleWallGrid'
-  | 'IP24_StyleSpotlight';
+  | 'IP24_StyleSpotlight'
+  | 'IP25_InkCollageCard'
+  | 'IP26_VibeDesktopStage';
 
 export type TransitionId =
   | 'none'
@@ -50,6 +52,10 @@ export type SfxId =
   | 'none'
   | 'whoosh_fast'
   | 'whoosh_soft'
+  | 'ui_click'
+  | 'soft_click'
+  | 'paper_slap'
+  | 'select_confirm'
   | 'pop_bubble'
   | 'ding_chime'
   | 'shutter_snap'
@@ -58,6 +64,37 @@ export type SfxId =
   | 'bass_drop'
   | 'type_click'
   | 'success_chord';
+
+export type CursorThemeId = 'shouzhuo' | 'claude' | 'github' | 'deepseek';
+export type InkPaletteId = 'navy' | 'cream' | 'kraft' | 'vermilion';
+export type InkEntryId = 'slap' | 'snap' | 'slide' | 'unfurl';
+
+export interface CursorCueConfig {
+  enabled: boolean;
+  theme?: CursorThemeId;
+  label?: string;
+  showTag?: boolean;
+  fromX?: number;
+  fromY?: number;
+  toX?: number;
+  toY?: number;
+  startSec?: number;
+  durationSec?: number;
+  arcBias?: number;
+  click?: boolean;
+}
+
+export interface FrameReviewComment {
+  id: string;
+  frame: number;
+  timeSec: number;
+  sceneIdx: number;
+  sceneId?: string;
+  sceneTitle?: string;
+  text: string;
+  resolved?: boolean;
+  createdAt: string;
+}
 
 export type CaptionStyleId = 'pill' | 'bold-stroke' | 'clean-bar' | 'bilingual-cinema' | 'tiktok-bounce' | 'cinematic';
 
@@ -85,12 +122,14 @@ export type AvatarShape =
   | 'squircle'
   | 'portrait-card'
   | 'hexagon'
+  | 'call-pip'
   | 'cinema-hero';
 
 export type AvatarPosition =
   | 'auto'
   | 'bottom-left'
   | 'bottom-right'
+  | 'top-left'
   | 'top-right'
   | 'center-right'
   | 'center-left'
@@ -99,8 +138,9 @@ export type AvatarPosition =
 export type LipSyncMode = 'ai-video' | 'phoneme-viseme';
 
 export const AVATAR_SHAPES: Array<{ id: AvatarShape; name: string; desc: string }> = [
-  { id: 'auto', name: '✨ 随场景自动变形', desc: '开场破框迎宾 · 演示圆窗避让 · 金句六边形特写' },
+  { id: 'auto', name: '✨ 随场景自动变形', desc: '开场破框迎宾 · 桌面通话浮窗 · 金句六边形特写' },
   { id: 'cutout', name: '破框透明立绘（无框）', desc: '彻底去边框，人物像大UP主抠像直接与画面互动' },
+  { id: 'call-pip', name: '通话悬浮卡 PiP（派大鑫风）', desc: '深色圆角视频通话浮窗 + 实时计时与麦/摄图标，不挡画面' },
   { id: 'circle', name: '霓虹呼吸圆窗', desc: '经典发光圆框 + 声波环' },
   { id: 'squircle', name: '苹果超椭圆玻璃窗', desc: '柔和圆角磨砂科技画框' },
   { id: 'portrait-card', name: '电影竖卡人物窗', desc: '3:4 电影感半身主持画框' },
@@ -112,6 +152,7 @@ export const AVATAR_POSITIONS: Array<{ id: AvatarPosition; name: string }> = [
   { id: 'auto', name: '✨ 智能导演自动运镜移位' },
   { id: 'bottom-left', name: '左下角' },
   { id: 'bottom-right', name: '右下角' },
+  { id: 'top-left', name: '左上角（派大鑫通话窗经典位）' },
   { id: 'top-right', name: '右上角（避让底部字幕）' },
   { id: 'center-right', name: '右侧中景主持' },
   { id: 'center-left', name: '左侧中景主持' },
@@ -152,6 +193,9 @@ export interface SceneItem {
   styleCode?: string;
   promptPreview?: string;
   badgeText?: string;
+  inkPalette?: InkPaletteId;
+  inkEntry?: InkEntryId;
+  cursorCue?: CursorCueConfig;
   focusPoint?: { x: number; y: number; zoom: number; label?: string };
   showAvatar?: boolean;
   avatarShape?: AvatarShape;
@@ -242,6 +286,7 @@ export interface StoryboardData {
   scenes: SceneItem[];
   subtitles: SubtitleItem[];
   cover?: CoverConfig;
+  reviewComments?: FrameReviewComment[];
 }
 
 export const ASPECT_PRESETS: Record<
@@ -308,6 +353,8 @@ export const MOTION_BLOCK_CATALOG: BlockMeta[] = [
   { id: 'IP22_FullBleedBroll', code: 'IP22', name: '电影 B-Roll 慢推运镜', category: '爆款新积木', description: '源自 MoneyPrinterTurbo：全屏高清配图/视频 Ken Burns 慢推 + 电影暗角大字', isPro: true },
   { id: 'IP23_StyleWallGrid', code: 'IP23', name: '画风志瀑布流矩阵墙', category: '视觉核爆', description: '多列高清画风参考图交错滚动 + 扫描高光 + 倾斜撞色角标，3秒锁屏', isPro: true },
   { id: 'IP24_StyleSpotlight', code: 'IP24', name: '编号聚光灯画风拆解卡', category: '画风拆解', description: '巨型序号角标 + Ken Burns 样图特写 + 6色实测色板 + 提示词打字机', isPro: true },
+  { id: 'IP25_InkCollageCard', code: 'IP25', name: '守拙活版油墨剪纸卡', category: '守拙工艺', description: '源自 @守拙Shouzhuo：4套古法色板 + [关键词]剪纸贴片 + 15fps定格入场 + 8fps微颤折角', isPro: true },
+  { id: 'IP26_VibeDesktopStage', code: 'IP26', name: 'VibeMotion 桌面鼠标舞台', category: '守拙×派大鑫', description: 'macOS 轻盈桌面画布 + SRT波形缓动曲线图 + 守拙微弧物理鼠标同步点击回弹与名牌跟随', isPro: true },
 ];
 
 export const TRANSITION_PRESETS: Array<{ id: TransitionId; name: string; desc: string }> = [
@@ -321,18 +368,22 @@ export const TRANSITION_PRESETS: Array<{ id: TransitionId; name: string; desc: s
 ];
 
 export const SFX_CATALOG: Array<{ id: SfxId; name: string; category: string }> = [
-  { id: 'auto', name: '✨ 智能自动踩点 SFX', category: '推荐' },
-  { id: 'none', name: '静音（无转场音效）', category: '关闭' },
-  { id: 'whoosh_fast', name: '疾风转场 Whoosh', category: '转场' },
-  { id: 'whoosh_soft', name: '丝滑空气过渡', category: '转场' },
+  { id: 'auto', name: '✨ 智能双层频段自动踩点 SFX', category: '推荐' },
+  { id: 'none', name: '静音（听觉留白）', category: '关闭' },
+  { id: 'whoosh_fast', name: '疾风转场 Whoosh', category: '基底·转场' },
+  { id: 'whoosh_soft', name: '丝滑空气过渡', category: '基底·转场' },
+  { id: 'ui_click', name: '守拙微动点击 Click', category: '基底·触发' },
+  { id: 'soft_click', name: '柔和落位轻碰 Soft', category: '基底·触发' },
+  { id: 'paper_slap', name: '活版剪纸拍落 Paper', category: '基底·质感' },
+  { id: 'select_confirm', name: '焦点锁定提亮 Select', category: '高频·中和' },
   { id: 'pop_bubble', name: '气泡弹出 Pop', category: '提示' },
-  { id: 'ding_chime', name: '重点高亮 Ding', category: '强调' },
-  { id: 'shutter_snap', name: '相机快门 Snap', category: '转场' },
+  { id: 'ding_chime', name: '重点高亮 Ding', category: '高频·强调' },
+  { id: 'shutter_snap', name: '相机快门 Snap', category: '基底·转场' },
   { id: 'glitch_hit', name: '赛博脉冲 Glitch', category: '科技' },
   { id: 'riser_whoosh', name: '悬念抬升 Riser', category: '情绪' },
   { id: 'bass_drop', name: '电影重低音 Drop', category: '爆点' },
-  { id: 'type_click', name: '机械键盘敲击', category: '实操' },
-  { id: 'success_chord', name: '达成和弦 Chime', category: '收尾' },
+  { id: 'type_click', name: '机械键盘敲击', category: '基底·实操' },
+  { id: 'success_chord', name: '达成和弦 Chime', category: '高频·收尾' },
 ];
 
 export interface SceneTemplatePreset {
@@ -435,10 +486,23 @@ export const SCENE_TEMPLATES: SceneTemplatePreset[] = [
     description: '12图瀑布流矩阵墙开场 + 编号聚光灯色板拆解 + 弹跳字幕 + 丝滑推拉',
     aspect: '9:16',
     theme: 'obsidian-cyber',
-    captionStyle: 'tiktok-bounce',
+    captionStyle: 'pill',
     defaultTransition: 'smooth-slide',
     autoSfx: true,
     sampleTopic: '32种电影级动画画风连提示词和色板都配好了，我直接焊进了AI剪辑工作台',
     featuredBlocks: ['IP23_StyleWallGrid', 'IP24_StyleSpotlight', 'IP06_KpiMetrics', 'IP03_FlowPipeline'],
+  },
+  {
+    id: 'vibemotion-craft',
+    name: '守拙 × 派大鑫 VibeMotion 工作流',
+    badge: '新吸收神技',
+    description: '活版油墨剪纸拼贴 + macOS 物理鼠标桌面舞台 + 双层频段 SFX + 通话浮窗主播',
+    aspect: '9:16',
+    theme: 'mist-editorial',
+    captionStyle: 'pill',
+    defaultTransition: 'smooth-slide',
+    autoSfx: true,
+    sampleTopic: '我的 VibeMotion 动画工作流：守拙物理鼠标 + 活版剪纸 + 逐帧批注一键改稿',
+    featuredBlocks: ['IP26_VibeDesktopStage', 'IP25_InkCollageCard', 'IP03_FlowPipeline', 'IP16_OutroCTA'],
   },
 ];

@@ -4,6 +4,7 @@ import { MotionBlockId, SceneItem, SfxId, StoryboardData, TransitionId } from '.
 import { STUDIO_THEMES } from './themes/presets';
 import { BrandChrome, DynamicCaptions } from './components/Overlays';
 import { DynamicStageAvatar } from './components/DynamicStageAvatar';
+import { ShouzhuoCursorOverlay } from './components/ShouzhuoCursor';
 import {
   BlockProps,
   IP01_HeroTitle,
@@ -35,6 +36,7 @@ import {
   IP21_SocialProofWall,
   IP22_FullBleedBroll,
 } from './blocks/ProBlocks';
+import { IP25_InkCollageCard, IP26_VibeDesktopStage } from './blocks/VibeMotionBlocks';
 
 const BLOCK_MAP: Record<MotionBlockId, React.FC<BlockProps>> = {
   IP01_HeroTitle,
@@ -61,16 +63,27 @@ const BLOCK_MAP: Record<MotionBlockId, React.FC<BlockProps>> = {
   IP22_FullBleedBroll,
   IP23_StyleWallGrid,
   IP24_StyleSpotlight,
+  IP25_InkCollageCard,
+  IP26_VibeDesktopStage,
 };
 
-/** 借鉴 Video Shotcraft：按动效积木与转场类型智能匹配最佳零版权 SFX */
+/**
+ * 守拙 Shouzhuo 双层频段配音法则 + Video Shotcraft 自动踩点：
+ * - 70%~85% 常规动作由低中频实体基底承担（whoosh / ui_click / soft_click / paper_slap / type_click）
+ * - <= 30% 关键转折/数据/收尾点用高频中和层（select_confirm / ding_chime / success_chord）提亮
+ */
 function resolveAutoSfx(scene: SceneItem, idx: number, transition: TransitionId): Exclude<SfxId, 'auto' | 'none'> {
   if (idx === 0) return 'bass_drop';
+  if (scene.block === 'IP25_InkCollageCard') return 'paper_slap';
+  if (scene.block === 'IP26_VibeDesktopStage') return 'ui_click';
   if (scene.block === 'IP12_QuoteImpact' || scene.block === 'IP17_KineticType' || scene.block === 'IP23_StyleWallGrid') return 'bass_drop';
-  if (scene.block === 'IP02_MythStrike' || scene.block === 'IP09_CodeTerminal') return 'glitch_hit';
-  if (scene.block === 'IP06_KpiMetrics' || scene.block === 'IP13_ChartBars' || scene.block === 'IP21_SocialProofWall') return 'ding_chime';
+  if (scene.block === 'IP02_MythStrike') return 'glitch_hit';
+  if (scene.block === 'IP09_CodeTerminal') return 'type_click';
   if (scene.block === 'IP14_ChecklistQA' || scene.block === 'IP16_OutroCTA') return 'success_chord';
-  if (scene.block === 'IP19_ChatBubbleAI' || scene.block === 'IP07_StepCards') return 'pop_bubble';
+  if (scene.block === 'IP06_KpiMetrics' || scene.block === 'IP13_ChartBars') return idx % 2 === 0 ? 'select_confirm' : 'ding_chime';
+  if (scene.block === 'IP21_SocialProofWall') return 'select_confirm';
+  if (scene.block === 'IP19_ChatBubbleAI' || scene.block === 'IP07_StepCards') return 'soft_click';
+  if (scene.cursorCue?.enabled) return 'ui_click';
   if (transition === 'flash-cut' || scene.block === 'IP10_ScreenFocus' || scene.block === 'IP18_BrowserShowcase' || scene.block === 'IP24_StyleSpotlight') return 'shutter_snap';
   if (transition === 'cross-blur' || scene.block === 'IP11_PaperNote' || scene.block === 'IP22_FullBleedBroll') return 'whoosh_soft';
   return 'whoosh_fast';
@@ -192,6 +205,11 @@ const SceneWrapper: React.FC<{
           avatarBustUrl={avoidDuplicateStaticHero ? undefined : heroAvatarUrl}
         />
       </div>
+
+      {/* 守拙物理鼠标覆层（任意镜头一键开启 cursorCue 即可叠加微弧点击与名牌跟随） */}
+      {scene.cursorCue?.enabled && scene.block !== 'IP26_VibeDesktopStage' && (
+        <ShouzhuoCursorOverlay cue={scene.cursorCue} />
+      )}
 
       {/* 闪切高光覆层 */}
       {flashOverlayOpacity > 0.01 && (

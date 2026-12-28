@@ -8,6 +8,11 @@ import {
   AvatarPosition,
   AvatarShape,
   CaptionStyleId,
+  CursorCueConfig,
+  CursorThemeId,
+  FrameReviewComment,
+  InkEntryId,
+  InkPaletteId,
   MOTION_BLOCK_CATALOG,
   MotionBlockId,
   SFX_CATALOG,
@@ -26,14 +31,18 @@ import {
   ArrowUp,
   Check,
   CheckCircle2,
+  Columns2,
   Copy,
   Download,
   FileText,
   FolderOpen,
   FolderOutput,
+  History,
   Image as ImageIcon,
   Layers,
+  MessageSquarePlus,
   Mic,
+  MousePointer2,
   Music,
   PackageCheck,
   Palette,
@@ -41,6 +50,7 @@ import {
   Plus,
   RefreshCw,
   Rocket,
+  RotateCcw,
   Save,
   Share2,
   ShieldCheck,
@@ -62,9 +72,18 @@ import { ProTimeline } from '../components/ProTimeline';
 import { CoverStudioView } from './CoverStudioView';
 
 export type StageKey = 'edit' | 'cover' | 'deliver';
-type LeftPanelTab = 'scenes' | 'subtitles' | 'global';
+type LeftPanelTab = 'scenes' | 'subtitles' | 'review' | 'global';
 type InspectorTab = 'text' | 'motion' | 'avatar';
 type PlatformKey = 'douyin' | 'xiaohongshu' | 'bilibili' | 'channels';
+
+interface StoryboardSnapshot {
+  id: string;
+  label: string;
+  createdAt: string;
+  sceneCount: number;
+  totalDurationSec: number;
+  storyboard: StoryboardData;
+}
 
 interface EditorViewProps {
   storyboard: StoryboardData;
@@ -82,6 +101,7 @@ interface EditorViewProps {
 
 const SHAPE_VISUAL_CARDS: Array<{ id: '' | Exclude<AvatarShape, 'auto'>; label: string; hint: string }> = [
   { id: '', label: '自动随场景', hint: '沉稳导演编排' },
+  { id: 'call-pip', label: '通话悬浮卡', hint: '派大鑫风计时PiP' },
   { id: 'cutout', label: '无框破框', hint: '开场/结尾大片感' },
   { id: 'squircle', label: '超椭圆框', hint: '录屏解说稳健' },
   { id: 'portrait-card', label: '竖版人物卡', hint: '金句要点精致' },
@@ -91,6 +111,7 @@ const SHAPE_VISUAL_CARDS: Array<{ id: '' | Exclude<AvatarShape, 'auto'>; label: 
 ];
 
 const POSITION_GRID: Array<{ id: Exclude<AvatarPosition, 'auto'>; label: string; col: number; row: number }> = [
+  { id: 'top-left', label: '左上', col: 1, row: 1 },
   { id: 'top-right', label: '右上', col: 3, row: 1 },
   { id: 'center-left', label: '左中', col: 1, row: 2 },
   { id: 'center-stage', label: '中央C位', col: 2, row: 2 },
@@ -113,6 +134,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
   onNotify,
 }) => {
   const playerRef = useRef<PlayerRef>(null);
+  const comparePlayerRef = useRef<PlayerRef>(null);
   const [stage, setStage] = useState<StageKey>(initialStage);
   const [leftTab, setLeftTab] = useState<LeftPanelTab>('scenes');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('text');
@@ -122,6 +144,14 @@ export const EditorView: React.FC<EditorViewProps> = ({
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [voiceEngine, setVoiceEngine] = useState<'auto' | 'local-clone' | 'edge'>('auto');
   const [analyzeScreenOnDrop, setAnalyzeScreenOnDrop] = useState(true);
+
+  // VibeMotion 逐帧批注 & 历史版本左右对比状态
+  const [reviewDraft, setReviewDraft] = useState('');
+  const [capturedFrame, setCapturedFrame] = useState<number | null>(null);
+  const [snapshots, setSnapshots] = useState<StoryboardSnapshot[]>([]);
+  const [snapLabelDraft, setSnapLabelDraft] = useState('');
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareSnapId, setCompareSnapId] = useState<string | null>(null);
 
   // 交付台状态
   const [publishKit, setPublishKit] = useState<any>(initialPublishKit || null);
@@ -136,6 +166,26 @@ export const EditorView: React.FC<EditorViewProps> = ({
   useEffect(() => {
     setPublishKit(initialPublishKit || null);
   }, [initialPublishKit, storyboard.projectId]);
+
+  useEffect(() => {
+    let alive = true;
+    setCompareMode(false);
+    setCompareSnapId(null);
+    api
+      .listSnapshots(storyboard.projectId)
+      .then((res) => {
+        if (!alive) return;
+        const list: StoryboardSnapshot[] = res.snapshots || [];
+        setSnapshots(list);
+        if (list.length > 0) setCompareSnapId(list[0].id);
+      })
+      .catch(() => {
+        if (alive) setSnapshots([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [storyboard.projectId]);
 
   useEffect(() => {
     if (selectedIdx >= storyboard.scenes.length) {
@@ -153,9 +203,20 @@ export const EditorView: React.FC<EditorViewProps> = ({
   const activeScene = storyboard.scenes[selectedIdx] || storyboard.scenes[0];
   const hasAudio = Boolean(storyboard.audio?.masterUrl || storyboard.audio?.masterPath);
 
+  const activeCompareSnap = snapshots.find((s) => s.id === compareSnapId) || snapshots[0] || null;
+
   const seekToSec = (sec: number) => {
     const f = Math.max(0, Math.min(durationInFrames - 1, Math.round(sec * fps)));
     playerRef.current?.seekTo(f);
+    if (compareMode && activeCompareSnap) {
+      const snapFps = activeCompareSnap.storyboard.fps || fps;
+      const snapTotal =
+        activeCompareSnap.storyboard.totalDurationSec ||
+        activeCompareSnap.storyboard.scenes.reduce((acc, s) => acc + (s.durationSec || 4), 0) ||
+        10;
+      const snapFrames = Math.max(snapFps * 2, Math.round(snapTotal * snapFps));
+      comparePlayerRef.current?.seekTo(Math.max(0, Math.min(snapFrames - 1, Math.round(sec * snapFps))));
+    }
   };
 
   const selectAndSeekScene = (idx: number) => {
@@ -460,6 +521,166 @@ export const EditorView: React.FC<EditorViewProps> = ({
     } catch {}
   };
 
+  // ==================== 派大鑫 VibeMotion：逐帧审片批注 + 一键复制 AI 改稿指令 + 版本快照对比 ====================
+  const reviewComments: FrameReviewComment[] = storyboard.reviewComments || [];
+  const unresolvedComments = reviewComments.filter((c) => !c.resolved);
+
+  const fmtTimecode = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    const ds = Math.floor((sec % 1) * 10);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${ds}`;
+  };
+
+  const findSceneIdxAtSec = (sec: number) => {
+    let cursor = 0;
+    for (let i = 0; i < storyboard.scenes.length; i++) {
+      const sc = storyboard.scenes[i];
+      const start = sc.startSec !== undefined ? sc.startSec : cursor;
+      const dur = sc.durationSec || 4;
+      if (sec >= start && sec < start + dur) return i;
+      cursor = start + dur;
+    }
+    return Math.max(0, storyboard.scenes.length - 1);
+  };
+
+  const handleCaptureCurrentFrame = () => {
+    playerRef.current?.pause();
+    const f = playerRef.current?.getCurrentFrame() ?? 0;
+    const sec = Number((f / fps).toFixed(2));
+    const sIdx = findSceneIdxAtSec(sec);
+    setCapturedFrame(f);
+    setSelectedIdx(sIdx);
+    setLeftTab('review');
+    onNotify(`📍 已锁定第 ${f} 帧 (${fmtTimecode(sec)} · 第 ${sIdx + 1} 镜)，请在左侧写下修改意见`);
+  };
+
+  const handleAddReviewComment = async () => {
+    const text = reviewDraft.trim();
+    if (!text) return;
+    const f = capturedFrame ?? playerRef.current?.getCurrentFrame() ?? 0;
+    const timeSec = Number((f / fps).toFixed(2));
+    const sceneIdx = findSceneIdxAtSec(timeSec);
+    const sc = storyboard.scenes[sceneIdx];
+    const item: FrameReviewComment = {
+      id: `cmt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      frame: f,
+      timeSec,
+      sceneIdx,
+      sceneId: sc?.id,
+      sceneTitle: sc?.title,
+      text,
+      resolved: false,
+      createdAt: new Date().toISOString(),
+    };
+    const nextSb: StoryboardData = {
+      ...storyboard,
+      reviewComments: [...reviewComments, item].sort((a, b) => a.timeSec - b.timeSec),
+    };
+    onChange(nextSb);
+    setReviewDraft('');
+    setCapturedFrame(null);
+    try {
+      await api.saveStoryboard(storyboard.projectId, nextSb);
+    } catch {}
+    onNotify(`📝 已记录批注 @ ${fmtTimecode(timeSec)}（第 ${sceneIdx + 1} 镜）`);
+  };
+
+  const handleToggleCommentResolved = (id: string) => {
+    const next = reviewComments.map((c) => (c.id === id ? { ...c, resolved: !c.resolved } : c));
+    onChange({ ...storyboard, reviewComments: next });
+  };
+
+  const handleDeleteReviewComment = (id: string) => {
+    const next = reviewComments.filter((c) => c.id !== id);
+    onChange({ ...storyboard, reviewComments: next });
+  };
+
+  const handleJumpComment = (c: FrameReviewComment) => {
+    setSelectedIdx(Math.min(storyboard.scenes.length - 1, Math.max(0, c.sceneIdx)));
+    seekToSec(c.timeSec);
+    setLeftTab('review');
+  };
+
+  const handleCopyAiRevisionPrompt = async () => {
+    const targetList = unresolvedComments.length > 0 ? unresolvedComments : reviewComments;
+    if (targetList.length === 0) {
+      onNotify('⚠️ 还没有任何审片批注，请先点击画面上方「＋ 批注此帧」记录修改点');
+      return;
+    }
+    const lines = targetList.map((c, idx) => {
+      const sc = storyboard.scenes[c.sceneIdx];
+      const blockLabel = sc ? `${sc.block} (${sc.title})` : c.sceneTitle || `第 ${c.sceneIdx + 1} 镜`;
+      return `${idx + 1}. [${fmtTimecode(c.timeSec)} / Frame ${c.frame}] 第 ${c.sceneIdx + 1} 镜 · ${blockLabel}\n   - 修改要求：${c.text}`;
+    });
+    const prompt = [
+      `请作为 iPanStudio 动效导演，按以下逐帧审片批注直接修改工程 \`projects/${storyboard.projectId}/storyboard.json\`（或对应 Remotion 积木）：`,
+      `工程标题：${storyboard.title}（${storyboard.aspect} @ ${fps}fps，共 ${storyboard.scenes.length} 镜）`,
+      ``,
+      `### 逐帧修改清单（共 ${targetList.length} 条）`,
+      ...lines,
+      ``,
+      `### 执行要求（遵循 shouzhuo-vibemotion-craft & AGENTS.md）`,
+      `- 改完后保持严格音画同步与双频 SFX 平衡（70~85% 中低频主质感 + ≤25% 高频晶体中和）。`,
+      `- 鼠标与按钮点击共享同一 clickSec，活版拼贴坚持 15fps 阶梯裁剪入场。`,
+      `- 修改完成后请直接运行预览验证并回复修改摘要，我将通过「左右对比」验收。`,
+    ].join('\n');
+    await copyText('ai-revision-prompt', prompt);
+    onNotify(`📋 已一键复制 ${targetList.length} 条逐帧 AI 改稿指令，可直接粘贴给 AI 执行！`);
+  };
+
+  const handleSaveSnapshot = async (customLabel?: string) => {
+    try {
+      const label = (customLabel ?? snapLabelDraft).trim();
+      const res = await api.createSnapshot(storyboard.projectId, label, storyboard);
+      const nextList = [res.snapshot, ...snapshots.filter((s) => s.id !== res.snapshot.id)];
+      setSnapshots(nextList);
+      setSnapLabelDraft('');
+      if (!compareSnapId) setCompareSnapId(res.snapshot.id);
+      onNotify(`📸 已存版本快照「${res.snapshot.label}」，随时可左右对比或回退`);
+      return res.snapshot as StoryboardSnapshot;
+    } catch (e: any) {
+      onNotify(`❌ 保存快照失败: ${e.message}`);
+      return null;
+    }
+  };
+
+  const handleRestoreSnapshot = (snap: StoryboardSnapshot) => {
+    onChange(snap.storyboard);
+    onNotify(`⏪ 已回退到版本快照「${snap.label}」（记得按 Ctrl+S 保存）`);
+  };
+
+  const handleDeleteSnapshot = async (snapId: string) => {
+    try {
+      await api.deleteSnapshot(storyboard.projectId, snapId);
+      const nextList = snapshots.filter((s) => s.id !== snapId);
+      setSnapshots(nextList);
+      if (compareSnapId === snapId) {
+        setCompareSnapId(nextList[0]?.id || null);
+        if (nextList.length === 0) setCompareMode(false);
+      }
+      onNotify('🗑 已删除该版本快照');
+    } catch (e: any) {
+      onNotify(`❌ 删除快照失败: ${e.message}`);
+    }
+  };
+
+  const handleToggleCompareMode = async () => {
+    if (compareMode) {
+      setCompareMode(false);
+      return;
+    }
+    if (snapshots.length === 0) {
+      const created = await handleSaveSnapshot('v1 对比基线');
+      if (!created) return;
+      setCompareSnapId(created.id);
+    } else if (!compareSnapId) {
+      setCompareSnapId(snapshots[0].id);
+    }
+    setCompareMode(true);
+    setLeftTab('review');
+  };
+
   // 计算防遮挡字数提示：开场/结尾破框且横屏时主标题 > 15 字给予贴心提醒
   const isCutoutScene =
     activeScene?.avatarShape === 'cutout' ||
@@ -588,24 +809,31 @@ export const EditorView: React.FC<EditorViewProps> = ({
       {stage === 'edit' && (
         <div className="flex-1 flex flex-col min-h-0">
           <div className="flex-1 flex min-h-0 overflow-hidden">
-            {/* 左栏：分镜 / 字幕 / 声画全局 (310px) */}
+            {/* 左栏：分镜 / 字幕 / 审片对比 / 声画全局 (310px) */}
             <aside className="w-[310px] shrink-0 border-r border-white/10 bg-[#0D1018] flex flex-col min-h-0">
-              <div className="grid grid-cols-3 border-b border-white/10 p-1.5 gap-1 bg-[#0A0C12]">
+              <div className="grid grid-cols-4 border-b border-white/10 p-1.5 gap-1 bg-[#0A0C12]">
                 {[
-                  { id: 'scenes', label: '分镜', icon: Layers },
-                  { id: 'subtitles', label: '字幕', icon: Type },
-                  { id: 'global', label: '声画全局', icon: Music },
+                  { id: 'scenes', label: '分镜', icon: Layers, badge: 0 },
+                  { id: 'subtitles', label: '字幕', icon: Type, badge: 0 },
+                  { id: 'review', label: '审片', icon: MessageSquarePlus, badge: unresolvedComments.length },
+                  { id: 'global', label: '全局', icon: Music, badge: 0 },
                 ].map((t) => {
                   const Icon = t.icon;
                   return (
                     <button
                       key={t.id}
                       onClick={() => setLeftTab(t.id as LeftPanelTab)}
-                      className={`py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition ${
+                      className={`py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition relative ${
                         leftTab === t.id ? 'bg-white/10 text-white' : 'text-slate-500 hover:text-slate-200'
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5" /> {t.label}
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t.label}</span>
+                      {t.badge > 0 && (
+                        <span className="px-1 min-w-[14px] h-[14px] rounded-full bg-amber-400 text-slate-950 text-[9px] font-black leading-[14px] text-center">
+                          {t.badge}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -649,6 +877,9 @@ export const EditorView: React.FC<EditorViewProps> = ({
                             <span className="text-[10px] font-mono font-bold text-sky-300 flex items-center gap-1">
                               <Play className="w-2.5 h-2.5" />#{idx + 1} · {meta?.code} · {sc.durationSec?.toFixed(1)}s
                               {sc.mediaUrl && <span className="text-emerald-400 ml-0.5">●图</span>}
+                              {(sc.cursorCue?.enabled || sc.block === 'IP26_VibeDesktopStage') && (
+                                <span className="text-amber-300 ml-0.5" title="含守拙物理鼠标">🖱</span>
+                              )}
                             </span>
                             <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
                               <button onClick={() => moveScene(idx, -1)} className="p-0.5 text-slate-500 hover:text-white" title="上移">
@@ -684,7 +915,198 @@ export const EditorView: React.FC<EditorViewProps> = ({
                   />
                 )}
 
-                {/* Tab 3: 声画全局控制（已彻底清除所有收费项！） */}
+                {/* Tab 3: 派大鑫 VibeMotion 逐帧审片批注 + 一键复制 AI 改稿指令 + 版本快照对比 */}
+                {leftTab === 'review' && (
+                  <div className="space-y-4">
+                    <div className="rounded-xl bg-amber-500/[0.08] border border-amber-400/25 p-3 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1">
+                          <MessageSquarePlus className="w-3.5 h-3.5" /> 逐帧审片批注
+                        </span>
+                        <button
+                          onClick={handleCaptureCurrentFrame}
+                          className="px-2 py-0.5 rounded-md bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 text-[10px] font-mono font-bold"
+                        >
+                          {capturedFrame !== null
+                            ? `已锁 ${fmtTimecode(capturedFrame / fps)}`
+                            : '抓当前播放帧'}
+                        </button>
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={reviewDraft}
+                        onChange={(e) => setReviewDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddReviewComment();
+                          }
+                        }}
+                        placeholder="写下这一帧想改哪里（如：鼠标再晚0.2秒点、主标题换朱红撞色）..."
+                        className="w-full bg-[#0A0C12] border border-white/10 focus:border-amber-400 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          onClick={handleAddReviewComment}
+                          disabled={!reviewDraft.trim()}
+                          className="py-1.5 px-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black disabled:opacity-40"
+                        >
+                          记录当前帧批注
+                        </button>
+                        <button
+                          onClick={handleCopyAiRevisionPrompt}
+                          className="py-1.5 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-[11px] font-bold flex items-center justify-center gap-1"
+                        >
+                          {copiedKey === 'ai-revision-prompt' ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-400" /> 已复制指令
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" /> 复制 AI 改稿指令
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 批注列表 */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                        <span>批注清单 ({unresolvedComments.length} 待改 / {reviewComments.length} 总)</span>
+                      </div>
+                      {reviewComments.length === 0 ? (
+                        <div className="rounded-xl bg-[#121622] border border-white/5 p-3 text-[11px] text-slate-500 leading-relaxed">
+                          看片发现卡顿/遮挡/节奏不对时，点播放器顶部「＋ 批注此帧」，记完后一键复制给 AI 精准改稿。
+                        </div>
+                      ) : (
+                        reviewComments.map((c) => (
+                          <div
+                            key={c.id}
+                            onClick={() => handleJumpComment(c)}
+                            className={`p-2.5 rounded-xl border cursor-pointer transition space-y-1 ${
+                              c.resolved
+                                ? 'bg-[#0F131D]/60 border-white/5 opacity-55'
+                                : 'bg-[#121622] border-amber-400/25 hover:border-amber-400/60'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[10px] font-mono font-bold text-amber-300">
+                                {fmtTimecode(c.timeSec)} · #{c.sceneIdx + 1} · F{c.frame}
+                              </span>
+                              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                <button
+                                  onClick={() => handleToggleCommentResolved(c.id)}
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                    c.resolved
+                                      ? 'bg-emerald-500/20 text-emerald-300'
+                                      : 'bg-white/5 text-slate-400 hover:text-emerald-300'
+                                  }`}
+                                >
+                                  {c.resolved ? '已改' : '标已改'}
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteReviewComment(c.id)}
+                                  className="p-0.5 text-slate-500 hover:text-rose-400"
+                                  title="删除批注"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className={`text-xs text-slate-100 leading-snug ${c.resolved ? 'line-through' : ''}`}>
+                              {c.text}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    {/* 版本快照与左右对比 */}
+                    <div className="space-y-2.5 pt-3 border-t border-white/10">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-mono font-bold text-cyan-300 flex items-center gap-1">
+                          <History className="w-3.5 h-3.5" /> 版本快照 & 左右对比
+                        </span>
+                        <span className="text-[10px] font-mono text-slate-500">{snapshots.length}/20</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          value={snapLabelDraft}
+                          onChange={(e) => setSnapLabelDraft(e.target.value)}
+                          placeholder="快照备注（可留空自动编号）"
+                          className="flex-1 min-w-0 bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white"
+                        />
+                        <button
+                          onClick={() => handleSaveSnapshot()}
+                          className="px-2.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black shrink-0"
+                        >
+                          存快照
+                        </button>
+                      </div>
+
+                      {snapshots.length === 0 ? (
+                        <div className="rounded-xl bg-[#121622] border border-white/5 p-3 text-[11px] text-slate-500 leading-relaxed">
+                          改稿前点「存快照」，改完后点播放器上方「左右对比」，就能同屏验收新旧版本动效差异。
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {snapshots.map((snap) => {
+                            const isComparing = compareMode && activeCompareSnap?.id === snap.id;
+                            return (
+                              <div
+                                key={snap.id}
+                                className={`p-2 rounded-xl border transition ${
+                                  isComparing
+                                    ? 'bg-cyan-500/15 border-cyan-400/60'
+                                    : 'bg-[#121622] border-white/5'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="text-xs font-bold text-white truncate">{snap.label}</span>
+                                  <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                                    {snap.sceneCount}镜·{snap.totalDurationSec.toFixed(1)}s
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-1.5">
+                                  <button
+                                    onClick={() => {
+                                      setCompareSnapId(snap.id);
+                                      setCompareMode(true);
+                                    }}
+                                    className={`flex-1 py-1 rounded-md text-[10px] font-bold flex items-center justify-center gap-1 ${
+                                      isComparing
+                                        ? 'bg-cyan-400 text-slate-950'
+                                        : 'bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
+                                    }`}
+                                  >
+                                    <Columns2 className="w-3 h-3" /> {isComparing ? '对比中' : '左右对比'}
+                                  </button>
+                                  <button
+                                    onClick={() => handleRestoreSnapshot(snap)}
+                                    className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/10 text-slate-300 text-[10px] font-semibold flex items-center gap-1"
+                                    title="回退到此版本"
+                                  >
+                                    <RotateCcw className="w-3 h-3" /> 回退
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteSnapshot(snap.id)}
+                                    className="p-1 rounded-md text-slate-500 hover:text-rose-400"
+                                    title="删除快照"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Tab 4: 声画全局控制（已彻底清除所有收费项！） */}
                 {leftTab === 'global' && (
                   <div className="space-y-4">
                     {/* 板块 1：全片人声与本地克隆 */}
@@ -853,7 +1275,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
                           onChange={(e) => onChange({ ...storyboard, autoSfx: e.target.checked })}
                           className="accent-amber-400"
                         />
-                        开启切镜广播级 SFX 自动踩点
+                        开启切镜广播级 SFX 自动踩点（守拙双频平衡）
                       </label>
                     </div>
                   </div>
@@ -861,14 +1283,34 @@ export const EditorView: React.FC<EditorViewProps> = ({
               </div>
             </aside>
 
-            {/* 中栏：绝对视觉主角 · 中央大屏实时监视器 */}
+            {/* 中栏：绝对视觉主角 · 中央大屏实时监视器（支持 VibeMotion 左右版本对比） */}
             <section className="flex-1 flex flex-col items-center justify-between p-4 bg-[#07090E] min-w-0 overflow-hidden">
-              <div className="w-full max-w-2xl flex items-center justify-between text-[11px] text-slate-400">
-                <span className="font-mono font-bold text-cyan-400 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  MONITOR · {preset.width}×{preset.height} @ {fps}fps
-                </span>
-                <div className="flex items-center gap-3">
+              <div className="w-full max-w-3xl flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-bold text-cyan-400 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    MONITOR · {preset.width}×{preset.height} @ {fps}fps
+                  </span>
+                  <button
+                    onClick={handleCaptureCurrentFrame}
+                    className="px-2 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-[11px] font-bold flex items-center gap-1 transition"
+                    title="暂停并记录当前播放帧的审片修改批注"
+                  >
+                    <MessageSquarePlus className="w-3 h-3" /> 批注此帧
+                  </button>
+                  <button
+                    onClick={handleToggleCompareMode}
+                    className={`px-2 py-1 rounded-md border text-[11px] font-bold flex items-center gap-1 transition ${
+                      compareMode
+                        ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                        : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
+                    }`}
+                    title="同屏左右对比历史快照与当前实时修改"
+                  >
+                    <Columns2 className="w-3 h-3" /> {compareMode ? '退出对比' : '左右对比'}
+                  </button>
+                </div>
+                <div className="flex items-center gap-2.5">
                   <select
                     value={storyboard.captionStyle === 'tiktok-bounce' ? 'clean-bar' : storyboard.captionStyle || 'pill'}
                     onChange={(e) => onChange({ ...storyboard, captionStyle: e.target.value as CaptionStyleId })}
@@ -912,29 +1354,99 @@ export const EditorView: React.FC<EditorViewProps> = ({
                 </div>
               </div>
 
-              {/* 居中大屏播放器 */}
+              {/* 居中大屏播放器 / VibeMotion 双屏左右版本对比 */}
               <div className="flex-1 w-full flex items-center justify-center py-2 min-h-0">
-                <div
-                  className="rounded-xl overflow-hidden border border-white/15 shadow-2xl bg-black max-h-full"
-                  style={{
-                    height: storyboard.aspect === '16:9' ? 'auto' : '100%',
-                    width: storyboard.aspect === '16:9' ? 'min(100%, 760px)' : 'auto',
-                    aspectRatio: `${preset.width} / ${preset.height}`,
-                  }}
-                >
-                  <Player
-                    ref={playerRef}
-                    component={VideoComposition}
-                    inputProps={{ storyboard }}
-                    durationInFrames={durationInFrames}
-                    compositionWidth={preset.width}
-                    compositionHeight={preset.height}
-                    fps={fps}
-                    controls
-                    loop
-                    style={{ width: '100%', height: '100%' }}
-                  />
-                </div>
+                {compareMode && activeCompareSnap ? (
+                  <div className="w-full h-full flex items-center justify-center gap-4 min-h-0">
+                    {/* 左屏：历史快照版本 */}
+                    <div className="flex flex-col items-center h-full min-h-0 flex-1 max-w-[48%]">
+                      <div className="mb-1.5 flex items-center gap-2 text-[10px] font-mono">
+                        <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-white/15 text-slate-300 font-bold">
+                          旧版快照 · {activeCompareSnap.label}
+                        </span>
+                      </div>
+                      <div
+                        className="rounded-xl overflow-hidden border border-white/15 shadow-xl bg-black flex-1 min-h-0"
+                        style={{
+                          aspectRatio: `${preset.width} / ${preset.height}`,
+                          maxHeight: '100%',
+                          maxWidth: '100%',
+                        }}
+                      >
+                        <Player
+                          ref={comparePlayerRef}
+                          component={VideoComposition}
+                          inputProps={{ storyboard: activeCompareSnap.storyboard }}
+                          durationInFrames={Math.max(
+                            (activeCompareSnap.storyboard.fps || fps) * 2,
+                            Math.round(
+                              (activeCompareSnap.storyboard.totalDurationSec || totalSec) *
+                                (activeCompareSnap.storyboard.fps || fps)
+                            )
+                          )}
+                          compositionWidth={preset.width}
+                          compositionHeight={preset.height}
+                          fps={activeCompareSnap.storyboard.fps || fps}
+                          controls
+                          loop
+                          style={{ width: '100%', height: '100%' }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* 右屏：当前实时编辑版本 */}
+                    <div className="flex flex-col items-center h-full min-h-0 flex-1 max-w-[48%]">
+                      <div className="mb-1.5 flex items-center gap-2 text-[10px] font-mono">
+                        <span className="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/50 text-sky-300 font-bold">
+                          当前实时工程 · LIVE
+                        </span>
+                      </div>
+                      <div
+                        className="rounded-xl overflow-hidden border-2 border-sky-400/50 shadow-2xl bg-black flex-1 min-h-0"
+                        style={{
+                          aspectRatio: `${preset.width} / ${preset.height}`,
+                          maxHeight: '100%',
+                          maxWidth: '100%',
+                        }}
+                      >
+                        <Player
+                          ref={playerRef}
+                          component={VideoComposition}
+                          inputProps={{ storyboard }}
+                          durationInFrames={durationInFrames}
+                          compositionWidth={preset.width}
+                          compositionHeight={preset.height}
+                          fps={fps}
+                          controls
+                          loop
+                          style={{ width: '100%', height: '100%' }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className="rounded-xl overflow-hidden border border-white/15 shadow-2xl bg-black max-h-full"
+                    style={{
+                      height: storyboard.aspect === '16:9' ? 'auto' : '100%',
+                      width: storyboard.aspect === '16:9' ? 'min(100%, 760px)' : 'auto',
+                      aspectRatio: `${preset.width} / ${preset.height}`,
+                    }}
+                  >
+                    <Player
+                      ref={playerRef}
+                      component={VideoComposition}
+                      inputProps={{ storyboard }}
+                      durationInFrames={durationInFrames}
+                      compositionWidth={preset.width}
+                      compositionHeight={preset.height}
+                      fps={fps}
+                      controls
+                      loop
+                      style={{ width: '100%', height: '100%' }}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* 底部镜头快跳条 + 快捷键提示 */}
@@ -1124,7 +1636,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
 
                       <div className="space-y-3 pt-3 border-t border-white/10">
                         <div>
-                          <label className="text-[11px] text-slate-400 font-semibold block mb-1">动效积木 (22款免费代码级)</label>
+                          <label className="text-[11px] text-slate-400 font-semibold block mb-1">动效积木 (26款免费代码级)</label>
                           <select
                             value={activeScene.block}
                             onChange={(e) => updateScene(selectedIdx, { block: e.target.value })}
@@ -1138,6 +1650,44 @@ export const EditorView: React.FC<EditorViewProps> = ({
                             ))}
                           </select>
                         </div>
+
+                        {/* 守拙活版油墨拼贴专属参数（IP25） */}
+                        {activeScene.block === 'IP25_InkCollageCard' && (
+                          <div className="rounded-xl bg-rose-500/[0.08] border border-rose-400/25 p-2.5 space-y-2">
+                            <div className="text-[11px] font-bold text-rose-200 flex items-center justify-between">
+                              <span>守拙活版油墨拼贴参数</span>
+                              <span className="text-[10px] font-mono text-rose-300/80">[括号词高亮]</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <div>
+                                <label className="text-[10px] text-slate-400 block mb-0.5">活版色板</label>
+                                <select
+                                  value={activeScene.inkPalette || 'navy'}
+                                  onChange={(e) => updateScene(selectedIdx, { inkPalette: e.target.value as InkPaletteId })}
+                                  className="w-full bg-[#0A0C12] border border-white/10 rounded-lg px-2 py-1.5 text-[11px] text-white"
+                                >
+                                  <option value="navy">深海蓝 · Navy</option>
+                                  <option value="cream">米白纸 · Cream</option>
+                                  <option value="kraft">牛皮纸 · Kraft</option>
+                                  <option value="vermilion">朱砂红 · Vermilion</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="text-[10px] text-slate-400 block mb-0.5">15fps 阶梯入场</label>
+                                <select
+                                  value={activeScene.inkEntry || 'slap'}
+                                  onChange={(e) => updateScene(selectedIdx, { inkEntry: e.target.value as InkEntryId })}
+                                  className="w-full bg-[#0A0C12] border border-white/10 rounded-lg px-2 py-1.5 text-[11px] text-white"
+                                >
+                                  <option value="slap">拍纸落印 (Slap)</option>
+                                  <option value="snap">定格切入 (Snap)</option>
+                                  <option value="slide">侧滑入纸 (Slide)</option>
+                                  <option value="unfurl">展开折页 (Unfurl)</option>
+                                </select>
+                              </div>
+                            </div>
+                          </div>
+                        )}
 
                         <div className="grid grid-cols-2 gap-2">
                           <div>
@@ -1174,7 +1724,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
                         </div>
 
                         <div>
-                          <label className="text-[11px] text-slate-400 font-semibold block mb-1">切镜踩点 SFX（点喇叭试听）</label>
+                          <label className="text-[11px] text-slate-400 font-semibold block mb-1">切镜踩点 SFX（14款双频 · 点喇叭试听）</label>
                           <div className="flex items-center gap-1.5">
                             <select
                               value={activeScene.sfx || 'auto'}
@@ -1195,6 +1745,124 @@ export const EditorView: React.FC<EditorViewProps> = ({
                               <Volume2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
+                        </div>
+
+                        {/* 守拙物理鼠标覆层（任意镜头一键叠加弧线速度倾斜 + 120Hz 弹簧滞后名牌 + 点击回弹） */}
+                        <div className="rounded-xl bg-amber-500/[0.06] border border-amber-400/20 p-2.5 space-y-2">
+                          <label className="flex items-center justify-between cursor-pointer">
+                            <span className="text-[11px] font-bold text-amber-200 flex items-center gap-1.5">
+                              <MousePointer2 className="w-3.5 h-3.5 text-amber-400" /> 守拙物理鼠标覆层
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(activeScene.cursorCue?.enabled)}
+                              onChange={(e) => {
+                                const enabled = e.target.checked;
+                                const nextCue: CursorCueConfig = {
+                                  theme: 'shouzhuo',
+                                  label: 'iPan',
+                                  showTag: true,
+                                  fromX: 82,
+                                  fromY: 78,
+                                  toX: 52,
+                                  toY: 46,
+                                  startSec: 0.45,
+                                  durationSec: 0.65,
+                                  click: true,
+                                  ...(activeScene.cursorCue || {}),
+                                  enabled,
+                                };
+                                updateScene(selectedIdx, { cursorCue: nextCue });
+                              }}
+                              className="accent-amber-400 w-3.5 h-3.5"
+                            />
+                          </label>
+
+                          {activeScene.cursorCue?.enabled && (
+                            <div className="space-y-2 pt-1 border-t border-white/10">
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <select
+                                  value={activeScene.cursorCue.theme || 'shouzhuo'}
+                                  onChange={(e) =>
+                                    updateScene(selectedIdx, {
+                                      cursorCue: { ...activeScene.cursorCue!, theme: e.target.value as CursorThemeId },
+                                    })
+                                  }
+                                  className="bg-[#0A0C12] border border-white/10 rounded-lg px-2 py-1 text-[11px] text-white"
+                                >
+                                  <option value="shouzhuo">守拙蓝 (Shouzhuo)</option>
+                                  <option value="claude">克劳德橙 (Claude)</option>
+                                  <option value="github">极客黑 (GitHub)</option>
+                                  <option value="deepseek">深蓝紫 (DeepSeek)</option>
+                                </select>
+                                <input
+                                  value={activeScene.cursorCue.label ?? 'iPan'}
+                                  onChange={(e) =>
+                                    updateScene(selectedIdx, {
+                                      cursorCue: { ...activeScene.cursorCue!, label: e.target.value },
+                                    })
+                                  }
+                                  placeholder="跟随名牌"
+                                  className="bg-[#0A0C12] border border-white/10 rounded-lg px-2 py-1 text-[11px] text-white"
+                                />
+                              </div>
+
+                              <div className="grid grid-cols-3 gap-1">
+                                {[
+                                  { l: '右下→中心', fx: 82, fy: 78, tx: 52, ty: 46 },
+                                  { l: '左侧→右上', fx: 16, fy: 62, tx: 72, ty: 32 },
+                                  { l: '底部→要点', fx: 54, fy: 84, tx: 48, ty: 42 },
+                                ].map((p) => (
+                                  <button
+                                    key={p.l}
+                                    onClick={() =>
+                                      updateScene(selectedIdx, {
+                                        cursorCue: {
+                                          ...activeScene.cursorCue!,
+                                          fromX: p.fx,
+                                          fromY: p.fy,
+                                          toX: p.tx,
+                                          toY: p.ty,
+                                        },
+                                      })
+                                    }
+                                    className="py-1 rounded-md bg-white/5 hover:bg-amber-400/20 text-[10px] text-slate-300 hover:text-amber-200 transition"
+                                  >
+                                    {p.l}
+                                  </button>
+                                ))}
+                              </div>
+
+                              <div className="flex items-center justify-between text-[11px] text-slate-300">
+                                <label className="flex items-center gap-1 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={activeScene.cursorCue.click !== false}
+                                    onChange={(e) =>
+                                      updateScene(selectedIdx, {
+                                        cursorCue: { ...activeScene.cursorCue!, click: e.target.checked },
+                                      })
+                                    }
+                                    className="accent-amber-400"
+                                  />
+                                  到达点按回弹 (0.82×)
+                                </label>
+                                <label className="flex items-center gap-1 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={activeScene.cursorCue.showTag !== false}
+                                    onChange={(e) =>
+                                      updateScene(selectedIdx, {
+                                        cursorCue: { ...activeScene.cursorCue!, showTag: e.target.checked },
+                                      })
+                                    }
+                                    className="accent-amber-400"
+                                  />
+                                  弹簧名牌
+                                </label>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1369,8 +2037,10 @@ export const EditorView: React.FC<EditorViewProps> = ({
             hasAudio={hasAudio}
             bgmName={storyboard.audio?.bgmName}
             lufs={storyboard.audio?.lufs}
+            reviewComments={reviewComments}
             onSelectScene={selectAndSeekScene}
             onSeekSec={seekToSec}
+            onJumpComment={handleJumpComment}
             onAddScene={addScene}
           />
         </div>
