@@ -194,6 +194,7 @@ async function main() {
       const config = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
       if (args.aspect) config.aspect = args.aspect;
       if (config.avatarUrl) config.avatarUrl = rewriteAssetUrl(config.avatarUrl, baseUrl);
+      if (config.backgroundImageUrl) config.backgroundImageUrl = rewriteAssetUrl(config.backgroundImageUrl, baseUrl);
 
       const comp = await selectComposition({
         serveUrl,

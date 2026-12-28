@@ -41,6 +41,32 @@ export const CoverRenderer: React.FC<{ config: CoverConfig }> = ({ config }) => 
       {/* 主视觉底图与氛围光 */}
       <div style={{ position: 'absolute', inset: 0, background: theme.bgGradient }} />
 
+      {/* 可选高清电影剧照背景（如火柴人高潮剧照海报封面） */}
+      {config.backgroundImageUrl && (
+        <>
+          <Img
+            src={config.backgroundImageUrl}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              opacity: 0.88,
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: isPortrait
+                ? 'linear-gradient(180deg, rgba(3,6,12,0.82) 0%, rgba(3,6,12,0.22) 38%, rgba(3,6,12,0.30) 68%, rgba(3,6,12,0.90) 100%)'
+                : 'linear-gradient(95deg, rgba(3,6,12,0.90) 0%, rgba(3,6,12,0.56) 46%, rgba(3,6,12,0.14) 100%)',
+            }}
+          />
+        </>
+      )}
+
       {/* 撞色冲突斜切底块（C04 专用） */}
       {isVersus && (
         <div
@@ -298,8 +324,8 @@ export const CoverRenderer: React.FC<{ config: CoverConfig }> = ({ config }) => 
         </div>
       </div>
 
-      {/* C05 悬念海报倾斜爆款贴纸印章 */}
-      {isPoster && (
+      {/* C05 悬念海报倾斜爆款贴纸印章（电影剧照海报模式自动隐藏以保持高级电影感） */}
+      {isPoster && !config.backgroundImageUrl && (
         <div
           style={{
             position: 'absolute',

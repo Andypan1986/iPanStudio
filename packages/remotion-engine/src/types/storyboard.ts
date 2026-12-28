@@ -36,7 +36,8 @@ export type MotionBlockId =
   | 'IP23_StyleWallGrid'
   | 'IP24_StyleSpotlight'
   | 'IP25_InkCollageCard'
-  | 'IP26_VibeDesktopStage';
+  | 'IP26_VibeDesktopStage'
+  | 'IP27_StickmanAwakening';
 
 export type TransitionId =
   | 'none'
@@ -231,6 +232,7 @@ export interface CoverConfig {
   showAvatar: boolean;
   avatarUrl?: string;
   avatarScale?: number;
+  backgroundImageUrl?: string;
   brandName: string;
 }
 
@@ -355,6 +357,7 @@ export const MOTION_BLOCK_CATALOG: BlockMeta[] = [
   { id: 'IP24_StyleSpotlight', code: 'IP24', name: '编号聚光灯画风拆解卡', category: '画风拆解', description: '巨型序号角标 + Ken Burns 样图特写 + 6色实测色板 + 提示词打字机', isPro: true },
   { id: 'IP25_InkCollageCard', code: 'IP25', name: '守拙活版油墨剪纸卡', category: '守拙工艺', description: '源自 @守拙Shouzhuo：4套古法色板 + [关键词]剪纸贴片 + 15fps定格入场 + 8fps微颤折角', isPro: true },
   { id: 'IP26_VibeDesktopStage', code: 'IP26', name: 'VibeMotion 桌面鼠标舞台', category: '守拙×派大鑫', description: 'macOS 轻盈桌面画布 + SRT波形缓动曲线图 + 守拙微弧物理鼠标同步点击回弹与名牌跟随', isPro: true },
+  { id: 'IP27_StickmanAwakening', code: 'IP27', name: '火柴人悬崖觉醒寓言', category: '微电影动画', description: '2.5D暗夜悬崖骨骼火柴人群像：盲从坠渊 vs 蓝/金围巾对照 + 跨排多米诺金色觉醒浪潮', isPro: true },
 ];
 
 export const TRANSITION_PRESETS: Array<{ id: TransitionId; name: string; desc: string }> = [

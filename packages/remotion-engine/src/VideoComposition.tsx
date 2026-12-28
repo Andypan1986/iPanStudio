@@ -37,6 +37,7 @@ import {
   IP22_FullBleedBroll,
 } from './blocks/ProBlocks';
 import { IP25_InkCollageCard, IP26_VibeDesktopStage } from './blocks/VibeMotionBlocks';
+import { IP27_StickmanAwakening } from './blocks/StickmanCliffBlock';
 
 const BLOCK_MAP: Record<MotionBlockId, React.FC<BlockProps>> = {
   IP01_HeroTitle,
@@ -65,6 +66,7 @@ const BLOCK_MAP: Record<MotionBlockId, React.FC<BlockProps>> = {
   IP24_StyleSpotlight,
   IP25_InkCollageCard,
   IP26_VibeDesktopStage,
+  IP27_StickmanAwakening,
 };
 
 /**
@@ -168,6 +170,32 @@ const SceneWrapper: React.FC<{
     : undefined;
   // 若全局灵动舞台人物启用了 C位/破框模式，开场与结尾不再重复渲染静态立绘，改由活体灵动人物独挑大梁！
   const avoidDuplicateStaticHero = Boolean(storyboard.avatar?.enabled && (storyboard.avatar.talkingVideoUrl || storyboard.avatar.visemeFrames));
+
+  // 纯净全屏微电影模式（如火柴人悬崖寓言）：跳过顶部品牌 HUD 与安全区裁切，让电影画面 100% 满屏呈现！
+  const isFullCinema = scene.block === 'IP27_StickmanAwakening';
+
+  if (isFullCinema) {
+    const cinemaFadeIn = interpolate(frame, [0, Math.round(fps * 0.45)], [0, 1], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    const cinemaFadeOut = interpolate(
+      frame,
+      [Math.max(0, durationInFrames - Math.round(fps * 0.5)), durationInFrames],
+      [1, 0],
+      { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+    );
+    return (
+      <AbsoluteFill style={{ background: '#03060C', opacity: Math.min(cinemaFadeIn, cinemaFadeOut) }}>
+        <BlockComp
+          scene={scene}
+          theme={theme}
+          isPortrait={isPortrait}
+          rmsSlice={rmsSlice}
+        />
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <AbsoluteFill>
@@ -289,6 +317,7 @@ export const VideoComposition: React.FC<{ storyboard: StoryboardData }> = ({ sto
         subtitles={storyboard.subtitles || []}
         theme={theme}
         styleMode={storyboard.captionStyle || 'pill'}
+        cinemaMode={storyboard.scenes.length > 0 && storyboard.scenes.every((s) => s.block === 'IP27_StickmanAwakening')}
       />
     </AbsoluteFill>
   );

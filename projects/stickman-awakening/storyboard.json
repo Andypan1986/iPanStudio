@@ -1,0 +1,77 @@
+{
+  "projectId": "stickman-awakening",
+  "title": "火柴人悬崖觉醒：一束微光逆行，点亮整片黑暗",
+  "brandName": "iPanStudio",
+  "episodeTag": "FABLE · 01",
+  "theme": "gold-noir",
+  "aspect": "9:16",
+  "fps": 30,
+  "totalDurationSec": 21.664,
+  "showSafeZone": false,
+  "captionStyle": "bold-stroke",
+  "defaultTransition": "none",
+  "autoSfx": false,
+  "avatar": {
+    "enabled": false,
+    "bustUrl": "",
+    "avatarUrl": "",
+    "name": "iPanStudio"
+  },
+  "audio": {
+    "masterPath": "projects/stickman-awakening/audio/master.wav",
+    "masterUrl": "/static/projects/stickman-awakening/audio/master.wav",
+    "lufs": -16.24,
+    "engine": "original-music-normalized"
+  },
+  "scenes": [
+    {
+      "id": "stickman-fable-main",
+      "block": "IP27_StickmanAwakening",
+      "kicker": "火柴人哲理微电影",
+      "title": "悬崖觉醒 · 微光逆行",
+      "subtitle": "一束微光逆行，便足以点亮整片黑暗",
+      "narration": "最可怕的不是深渊，是蒙住双眼后的习以为常。有人看清却随波逐流，有人悬崖半步扯下眼罩。真正的清醒，从不止于独善其身。一束微光逆行，便足以点亮整片黑暗。",
+      "startSec": 0,
+      "durationSec": 21.664,
+      "transition": "none",
+      "sfx": "none",
+      "showAvatar": false
+    }
+  ],
+  "subtitles": [
+    {
+      "text": "最可怕的不是深渊，是蒙住双眼后的习以为常",
+      "start": 0.6,
+      "end": 4.2
+    },
+    {
+      "text": "有人看清却随波逐流，有人悬崖半步扯下眼罩",
+      "start": 4.6,
+      "end": 9.3
+    },
+    {
+      "text": "真正的清醒，从不止于独善其身",
+      "start": 9.8,
+      "end": 15.4
+    },
+    {
+      "text": "一束微光逆行，便足以点亮整片黑暗",
+      "start": 16.0,
+      "end": 21.1
+    }
+  ],
+  "cover": {
+    "template": "C05_HeadlinePoster",
+    "theme": "gold-noir",
+    "aspect": "9:16",
+    "episodeTag": "FABLE · 01",
+    "badge": "火柴人电影级寓言短片",
+    "headlineTop": "悬崖半步",
+    "headlineFocus": "撕下眼罩",
+    "headlineBottom": "一束微光，点亮整片黑暗",
+    "subTags": ["盲从 vs 觉醒", "纯矢量骨骼火柴人", "原声配乐"],
+    "showAvatar": false,
+    "backgroundImageUrl": "/projects/stickman-awakening/cover/still_climax_9x16.png",
+    "brandName": "iPanStudio"
+  }
+}

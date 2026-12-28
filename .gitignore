@@ -34,6 +34,7 @@ projects/*/media/
 projects/*/exports/
 projects/*/publish_kit.json
 projects/*/temp/
+projects/*/qa_frames/
 vault/assets/autoclip_sessions/
 vault/assets/bgm/*.mp3
 vault/assets/bgm/*.wav

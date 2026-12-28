@@ -1,0 +1,14 @@
+{
+  "template": "C05_HeadlinePoster",
+  "theme": "gold-noir",
+  "aspect": "16:9",
+  "episodeTag": "FABLE · 01",
+  "badge": "火柴人电影级寓言短片",
+  "headlineTop": "悬崖半步",
+  "headlineFocus": "撕下眼罩",
+  "headlineBottom": "一束微光，点亮整片黑暗",
+  "subTags": ["盲从 vs 觉醒", "纯矢量骨骼火柴人", "原声配乐"],
+  "showAvatar": false,
+  "backgroundImageUrl": "/projects/stickman-awakening/cover/still_climax_16x9.png",
+  "brandName": "iPanStudio"
+}

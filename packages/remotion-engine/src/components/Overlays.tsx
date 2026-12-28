@@ -423,7 +423,8 @@ export const DynamicCaptions: React.FC<{
   subtitles: SubtitleItem[];
   theme: StudioTheme;
   styleMode?: CaptionStyleId;
-}> = ({ subtitles, styleMode = 'pill' }) => {
+  cinemaMode?: boolean;
+}> = ({ subtitles, styleMode = 'pill', cinemaMode = false }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const isPortrait = height > width;
@@ -451,9 +452,9 @@ export const DynamicCaptions: React.FC<{
     <div
       style={{
         position: 'absolute',
-        left: isPortrait ? 38 : 200,
-        right: isPortrait ? 126 : 200,
-        bottom: isPortrait ? 242 : 40,
+        left: cinemaMode ? (isPortrait ? 68 : 180) : isPortrait ? 38 : 200,
+        right: cinemaMode ? (isPortrait ? 68 : 180) : isPortrait ? 126 : 200,
+        bottom: cinemaMode ? (isPortrait ? 208 : 42) : isPortrait ? 242 : 40,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -465,49 +466,57 @@ export const DynamicCaptions: React.FC<{
         style={{
           transform: `translateY(${slideY.toFixed(1)}px)`,
           opacity,
-          padding: isBoldStroke
-            ? '6px 16px'
-            : isCleanBar
-              ? '10px 28px'
-              : isBilingual
-                ? '12px 32px'
-                : isPortrait
-                  ? '14px 30px'
-                  : '13px 32px',
+          padding: cinemaMode
+            ? '10px 26px'
+            : isBoldStroke
+              ? '6px 16px'
+              : isCleanBar
+                ? '10px 28px'
+                : isBilingual
+                  ? '12px 32px'
+                  : isPortrait
+                    ? '14px 30px'
+                    : '13px 32px',
           borderRadius: isCleanBar ? 12 : isBilingual ? 14 : 18,
-          background: isBoldStroke
+          background: cinemaMode || isBoldStroke
             ? 'transparent'
             : isCleanBar
               ? 'rgba(4, 7, 14, 0.72)'
               : isBilingual
                 ? 'rgba(5, 8, 16, 0.76)'
                 : 'rgba(8, 12, 22, 0.84)',
-          border: isBoldStroke
+          border: cinemaMode || isBoldStroke
             ? 'none'
             : isCleanBar
               ? '1px solid rgba(255,255,255,0.08)'
               : '1px solid rgba(255,255,255,0.14)',
-          boxShadow: isBoldStroke ? 'none' : '0 10px 26px rgba(0,0,0,0.36)',
+          boxShadow: cinemaMode || isBoldStroke ? 'none' : '0 10px 26px rgba(0,0,0,0.36)',
           fontFamily: FONT_STACK_DISPLAY,
-          fontSize: isBoldStroke
+          fontSize: cinemaMode
             ? isPortrait
-              ? 46
-              : 44
-            : isBilingual
+              ? 40
+              : 38
+            : isBoldStroke
               ? isPortrait
-                ? 38
-                : 36
-              : isPortrait
-                ? 42
-                : 40,
-          fontWeight: 800,
-          lineHeight: 1.35,
-          letterSpacing: 0.6,
-          color: '#FFFFFF',
+                ? 46
+                : 44
+              : isBilingual
+                ? isPortrait
+                  ? 38
+                  : 36
+                : isPortrait
+                  ? 42
+                  : 40,
+          fontWeight: cinemaMode ? 700 : 800,
+          lineHeight: cinemaMode ? 1.48 : 1.35,
+          letterSpacing: cinemaMode ? 2.2 : 0.6,
+          color: cinemaMode ? '#F8FAFC' : '#FFFFFF',
           textAlign: 'center',
-          textShadow: isBoldStroke
-            ? '0 4px 14px rgba(0,0,0,0.92), -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000'
-            : '0 2px 6px rgba(0,0,0,0.5)',
+          textShadow: cinemaMode
+            ? '0 3px 16px rgba(0,0,0,0.95), 0 1px 4px rgba(0,0,0,0.92)'
+            : isBoldStroke
+              ? '0 4px 14px rgba(0,0,0,0.92), -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000'
+              : '0 2px 6px rgba(0,0,0,0.5)',
         }}
       >
         <div>{current.text}</div>
