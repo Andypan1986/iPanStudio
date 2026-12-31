@@ -357,8 +357,14 @@ export const EditorView: React.FC<EditorViewProps> = ({
       const res = await api.voiceStoryboard(storyboard.projectId, { engine: voiceEngine, fps });
       const ref = await api.getProject(storyboard.projectId);
       onChange(ref.storyboard);
-      const engLabel = res.result.engine_used === 'local-clone' ? '本地克隆原声' : res.result.engine_used;
-      onNotify(`✅ 配音与 8 音素精准口型已同步（${engLabel} · ${res.result.lufs} LUFS）`);
+      const engMap: Record<string, string> = {
+        'local-clone': '本地克隆原声 (OpenVoice V2)',
+        voicestudio: 'VoiceStudio 本地工作台 (:3900)',
+        edge: 'Edge-TTS 免费主播',
+      };
+      const engLabel = engMap[res.result.engine_used] || res.result.engine_used;
+      const fb = res.result.fallback_note ? `（${res.result.fallback_note}）` : '';
+      onNotify(`✅ 配音与 8 音素精准口型已同步（${engLabel} · ${res.result.lufs} LUFS）${fb}`);
     } catch (e: any) {
       onNotify(`❌ 配音失败: ${e.message}`);
     } finally {

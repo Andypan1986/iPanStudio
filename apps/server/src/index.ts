@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid';
 import {
   ensureDir,
   PROJECTS_DIR,
+  PYTHON_EXE,
   readJsonSafe,
   REPO_ROOT,
   runCommand,
@@ -145,7 +146,7 @@ app.post('/api/voice/normalize-preview', async (req, res) => {
   try {
     const text = req.body?.text || '';
     const r = await runCommand(
-      path.join(REPO_ROOT, '.venv', 'Scripts', 'python.exe'),
+      PYTHON_EXE,
       [path.join(REPO_ROOT, 'packages', 'audio-pipeline', 'text_normalizer.py'), text]
     );
     res.json({ ok: true, raw: text, normalized: r.stdout.trim() });
@@ -304,23 +305,28 @@ app.post('/api/voicestudio/install', async (_req, res) => {
     }
     if (isWin) {
       const child = spawn(
-        'powershell.exe',
-        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+        'cmd.exe',
+        ['/c', 'start', 'VoiceStudio v0.6.3 Installer', 'powershell.exe', '-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
         { detached: true, stdio: 'ignore' }
       );
       child.unref();
       return res.json({
         ok: true,
         script: scriptPath,
-        message: '已触发 Windows 一键下载安装器（VoiceStudio v0.6.3，带 SHA256 校验），装完启动软件即自动接入 :3900！',
+        message: '已弹出 Windows 安装窗口（VoiceStudio v0.6.3，带下载进度与 SHA256 校验），装完启动软件即自动接入 :3900！',
       });
     } else {
-      const child = spawn('bash', [scriptPath], { detached: true, stdio: 'ignore' });
+      const logDir = path.join(REPO_ROOT, '.tools', 'voicestudio');
+      ensureDir(logDir);
+      const logFd = fs.openSync(path.join(logDir, 'install.log'), 'a');
+      const child = spawn('bash', [scriptPath], { detached: true, stdio: ['ignore', logFd, logFd] });
       child.unref();
+      fs.closeSync(logFd);
       return res.json({
         ok: true,
         script: scriptPath,
-        message: '已在后台启动 VoiceStudio v0.6.3 官方安装包下载与 SHA256 校验（保存至 .tools/voicestudio/）',
+        logPath: path.join(logDir, 'install.log'),
+        message: '已在后台启动 VoiceStudio v0.6.3 官方安装包下载与 SHA256 校验（日志见 .tools/voicestudio/install.log）',
       });
     }
   } catch (e: any) {

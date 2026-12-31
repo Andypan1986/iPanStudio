@@ -73,6 +73,11 @@ if ($NoLaunch) {
 Write-Host "[3/3] 正在启动 VoiceStudio 安装向导（装完后打开软件即可自动连接 iPanStudio :3900）..." -ForegroundColor Cyan
 if ($Silent) {
   Start-Process -FilePath $InstallerPath -ArgumentList "/S" -Wait
+  $InstalledAfter = $InstalledCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if ($InstalledAfter) {
+    Write-Host "[OK] 静默安装完成，正在启动: $InstalledAfter" -ForegroundColor Green
+    Start-Process -FilePath $InstalledAfter
+  }
 } else {
   Start-Process -FilePath $InstallerPath
 }

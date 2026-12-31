@@ -166,12 +166,6 @@ def find_voicestudio_executable() -> Optional[str]:
             )
         if prog_files:
             candidates.append(Path(prog_files) / "VoiceStudio" / "VoiceStudio.exe")
-        candidates.extend(
-            [
-                ROOT_DIR / ".tools" / "voicestudio" / "VoiceStudio-0.6.3-win-x64.exe",
-                ROOT_DIR / ".tools" / "voicestudio" / "VoiceStudio-0.6.3-win-arm64.exe",
-            ]
-        )
     elif "darwin" in sys_name:
         candidates.extend(
             [
