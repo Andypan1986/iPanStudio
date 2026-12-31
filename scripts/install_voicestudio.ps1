@@ -1,9 +1,14 @@
-param(
+﻿param(
   [switch]$Silent,
   [switch]$NoLaunch
 )
 
 $ErrorActionPreference = "Stop"
+try {
+  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+  $OutputEncoding = [System.Text.Encoding]::UTF8
+} catch {}
+
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $ToolsDir = Join-Path $RepoRoot ".tools\voicestudio"
 New-Item -ItemType Directory -Force -Path $ToolsDir | Out-Null
@@ -24,7 +29,7 @@ $InstallerPath = Join-Path $ToolsDir $FileName
 Write-Host ""
 Write-Host "=====================================================" -ForegroundColor Cyan
 Write-Host "  iPanStudio x VoiceStudio v$Version 一键安装器" -ForegroundColor Cyan
-Write-Host "  来源: debpalash/VoiceStudio (AGPL-3.0 · 本地零费用)" -ForegroundColor DarkGray
+Write-Host "  来源: debpalash/VoiceStudio (AGPL-3.0 | 本地零费用)" -ForegroundColor DarkGray
 Write-Host "  注意: 默认 OmniVoice 权重为 CC-BY-NC，商用请选允许商用的模型" -ForegroundColor DarkGray
 Write-Host "=====================================================" -ForegroundColor Cyan
 Write-Host ""
@@ -47,11 +52,22 @@ if ($ExistingApp) {
   exit 0
 }
 
-# 下载安装包（如本地已缓存则直接复用）
+# 下载安装包（优先使用 Windows 内置 curl.exe 满速下载，失败自动回退 Invoke-WebRequest）
 if (-not (Test-Path $InstallerPath)) {
   Write-Host "[1/3] 正在下载官方安装包: $FileName (~169 MB)..." -ForegroundColor Yellow
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  Invoke-WebRequest -Uri $DownloadUrl -OutFile $InstallerPath -UseBasicParsing
+  $CurlExe = Get-Command curl.exe -ErrorAction SilentlyContinue
+  if ($CurlExe) {
+    & $CurlExe.Source -fL --retry 3 -o $InstallerPath $DownloadUrl
+    if ($LASTEXITCODE -ne 0) {
+      Remove-Item -Force $InstallerPath -ErrorAction SilentlyContinue
+      Write-Host "[!] curl.exe 下载异常，切换至 Invoke-WebRequest 重试..." -ForegroundColor Yellow
+    }
+  }
+  if (-not (Test-Path $InstallerPath)) {
+    $ProgressPreference = "SilentlyContinue"
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest -Uri $DownloadUrl -OutFile $InstallerPath -UseBasicParsing
+  }
 } else {
   Write-Host "[1/3] 发现已缓存安装包: $InstallerPath" -ForegroundColor Green
 }
@@ -83,4 +99,4 @@ if ($Silent) {
 }
 
 Write-Host ""
-Write-Host "[提示] VoiceStudio 安装并启动后，回到 iPanStudio「品牌中心 → 专属免费声纹工坊」点刷新状态即可一键使用 646 语言克隆 / 声音设计 / 配音！" -ForegroundColor Green
+Write-Host "[提示] VoiceStudio 安装并启动后，回到 iPanStudio「品牌中心 -> 专属免费声纹工坊」点「刷新」即可使用 646 语言克隆 / 声音设计 / 配音！" -ForegroundColor Green
