@@ -142,7 +142,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
   const [busyMsg, setBusyMsg] = useState<string | null>(null);
   const [pickerMode, setPickerMode] = useState<'visual' | 'bgm' | null>(null);
   const [atlasOpen, setAtlasOpen] = useState(false);
-  const [voiceEngine, setVoiceEngine] = useState<'auto' | 'local-clone' | 'edge'>('auto');
+  const [voiceEngine, setVoiceEngine] = useState<'auto' | 'local-clone' | 'voicestudio' | 'edge'>('auto');
   const [analyzeScreenOnDrop, setAnalyzeScreenOnDrop] = useState(true);
 
   // VibeMotion 逐帧批注 & 历史版本左右对比状态
@@ -1129,6 +1129,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
                         >
                           <option value="auto">智能免费声源（优先我的克隆声）</option>
                           <option value="local-clone">我的本地克隆声纹 (OpenVoice)</option>
+                          <option value="voicestudio">VoiceStudio 工作台 (646语言 :3900)</option>
                           <option value="edge">免费主播声库 (Edge-TTS)</option>
                         </select>
                         <button

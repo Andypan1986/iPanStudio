@@ -74,7 +74,7 @@ export default function App() {
   const [aspect, setAspect] = useState<AspectRatioKey>('9:16');
   const [theme, setTheme] = useState<ThemeId>('obsidian-cyber');
   const [fps, setFps] = useState<number>(30);
-  const [voiceEngine, setVoiceEngine] = useState<'local-clone' | 'edge'>('local-clone');
+  const [voiceEngine, setVoiceEngine] = useState<'local-clone' | 'voicestudio' | 'edge'>('local-clone');
   const [captionStyle, setCaptionStyle] = useState<CaptionStyleId>('pill');
   const [defaultTransition, setDefaultTransition] = useState<TransitionId>('smooth-slide');
   const [activeTemplateId, setActiveTemplateId] = useState<string>('ai-tool-review');
@@ -534,32 +534,49 @@ export default function App() {
                             管理我的声纹 →
                           </button>
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-3 gap-1.5">
                           <button
                             onClick={() => setVoiceEngine('local-clone')}
-                            className={`px-3 py-2 rounded-xl border text-left transition ${
+                            className={`px-2.5 py-2 rounded-xl border text-left transition ${
                               voiceEngine === 'local-clone'
                                 ? 'bg-emerald-500/15 border-emerald-400/60 text-white'
                                 : 'bg-white/[0.02] border-white/10 text-slate-400 hover:text-white'
                             }`}
                           >
-                            <div className="text-xs font-bold flex items-center gap-1">
-                              🎙️ 我的克隆原声
+                            <div className="text-[11px] font-bold flex items-center gap-1 truncate">
+                              🎙️ 我的克隆声
                             </div>
-                            <div className="text-[10px] text-emerald-300/90 mt-0.5">
-                              {health?.hasUserVoice ? 'OpenVoice 本地已就绪' : '需先上传10秒原声'}
+                            <div className="text-[9px] text-emerald-300/90 mt-0.5 truncate">
+                              {health?.hasUserVoice ? 'OpenVoice 就绪' : '需传10秒原声'}
+                            </div>
+                          </button>
+                          <button
+                            onClick={() => setVoiceEngine('voicestudio')}
+                            className={`px-2.5 py-2 rounded-xl border text-left transition ${
+                              voiceEngine === 'voicestudio'
+                                ? 'bg-violet-500/20 border-violet-400/60 text-white'
+                                : 'bg-white/[0.02] border-white/10 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            <div className="text-[11px] font-bold truncate">✨ VoiceStudio</div>
+                            <div className="text-[9px] text-violet-300/90 mt-0.5 truncate">
+                              {health?.voicestudioOnline
+                                ? '在线 · 646语言'
+                                : health?.voicestudioInstalled
+                                ? '已装 · 待启动'
+                                : '品牌中心安装'}
                             </div>
                           </button>
                           <button
                             onClick={() => setVoiceEngine('edge')}
-                            className={`px-3 py-2 rounded-xl border text-left transition ${
+                            className={`px-2.5 py-2 rounded-xl border text-left transition ${
                               voiceEngine === 'edge'
                                 ? 'bg-sky-500/15 border-sky-400/60 text-white'
                                 : 'bg-white/[0.02] border-white/10 text-slate-400 hover:text-white'
                             }`}
                           >
-                            <div className="text-xs font-bold">🔊 免费主播声库</div>
-                            <div className="text-[10px] text-slate-400 mt-0.5">Edge-TTS 极速秒出</div>
+                            <div className="text-[11px] font-bold truncate">🔊 免费主播库</div>
+                            <div className="text-[9px] text-slate-400 mt-0.5 truncate">Edge-TTS 秒出</div>
                           </button>
                         </div>
                       </div>

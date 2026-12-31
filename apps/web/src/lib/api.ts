@@ -180,6 +180,23 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  voicestudioStatus: () => req('/api/voicestudio/status'),
+  voicestudioVoices: () => req('/api/voicestudio/voices'),
+  voicestudioDescribe: (description: string) =>
+    req('/api/voicestudio/describe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description }),
+    }),
+  voicestudioDesign: (payload: { name: string; description: string; language?: string; seed?: number }) =>
+    req('/api/voicestudio/design', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  voicestudioEnroll: (fd: FormData) => req('/api/voicestudio/enroll', { method: 'POST', body: fd }),
+  voicestudioInstall: () => req('/api/voicestudio/install', { method: 'POST' }),
+  voicestudioLaunch: () => req('/api/voicestudio/launch', { method: 'POST' }),
   getVault: () => req('/api/vault'),
   getFrameAtlas: () => req('/api/frame-atlas'),
   createFromFrameAtlas: (payload: { styleId: string; aspect?: string; theme?: string; fps?: number }) =>

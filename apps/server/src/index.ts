@@ -76,6 +76,8 @@ app.get('/api/health', (_req, res) => {
     voiceEnv: cachedVoiceEnv,
     localCloneReady,
     hasUserVoice,
+    voicestudioOnline: Boolean(cachedVoiceEnv?.engines?.voicestudio?.available),
+    voicestudioInstalled: Boolean(cachedVoiceEnv?.engines?.voicestudio?.installed),
     rhubarbReady,
     frameAtlasInstalled,
     hasAvatar: fs.existsSync(path.join(VAULT_DIR, 'brand', 'ip_bust.png')),
@@ -184,6 +186,143 @@ app.post('/api/voice/preview-speak', async (req, res) => {
     if (voiceId) args.push('--voice-id', voiceId);
     const data = await runPythonJson('packages/audio-pipeline/voice_clone.py', args);
     res.json({ ok: true, data, audioUrl: `/static/vault/assets/audio_previews/${outName}` });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// ======================== VoiceStudio (debpalash/VoiceStudio v0.6.3) 本地侧车集成 ========================
+app.get('/api/voicestudio/status', async (_req, res) => {
+  try {
+    const status = await runPythonJson('packages/audio-pipeline/voicestudio_client.py', ['status']);
+    res.json({ ok: true, status });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.get('/api/voicestudio/voices', async (_req, res) => {
+  try {
+    const data = await runPythonJson('packages/audio-pipeline/voicestudio_client.py', ['voices']);
+    res.json({ ok: true, voices: data.voices || [] });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/voicestudio/describe', async (req, res) => {
+  try {
+    const description = String(req.body?.description || '').trim();
+    if (!description) return res.status(400).json({ ok: false, error: '请输入声音描述词' });
+    const data = await runPythonJson('packages/audio-pipeline/voicestudio_client.py', [
+      'describe',
+      '--description',
+      description,
+    ]);
+    res.json({ ok: true, data });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/voicestudio/design', async (req, res) => {
+  try {
+    const name = String(req.body?.name || '').trim() || 'VoiceStudio 设计音色';
+    const description = String(req.body?.description || '').trim();
+    const language = String(req.body?.language || 'zh');
+    const seed = Number(req.body?.seed ?? 42);
+    if (!description) return res.status(400).json({ ok: false, error: '请输入音色特征描述（如：young male, deep warm voice, calm narrator）' });
+    const data = await runPythonJson('packages/audio-pipeline/voicestudio_client.py', [
+      'design',
+      '--name',
+      name,
+      '--description',
+      description,
+      '--language',
+      language,
+      '--seed',
+      String(seed),
+    ]);
+    refreshVoiceEnv();
+    res.json({ ok: true, data });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/voicestudio/enroll', upload.single('audio'), async (req, res) => {
+  try {
+    const name = String(req.body?.name || 'iPan VoiceStudio 克隆').trim();
+    const language = String(req.body?.language || 'zh');
+    if (!req.file?.path) return res.status(400).json({ ok: false, error: '请上传 5~15 秒干净参考音频' });
+    const data = await runPythonJson('packages/audio-pipeline/voicestudio_client.py', [
+      'enroll',
+      '--audio',
+      req.file.path,
+      '--name',
+      name,
+      '--language',
+      language,
+    ]);
+    refreshVoiceEnv();
+    res.json({ ok: true, data });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/voicestudio/launch', async (_req, res) => {
+  try {
+    const status = await runPythonJson('packages/audio-pipeline/voicestudio_client.py', ['status']);
+    if (status?.online) {
+      return res.json({ ok: true, alreadyOnline: true, status });
+    }
+    const exe = status?.executable_path;
+    if (!exe) {
+      return res.status(404).json({
+        ok: false,
+        error: '未在本机检测到 VoiceStudio，请先点击「一键安装 VoiceStudio」或运行 scripts/install_voicestudio.bat',
+      });
+    }
+    const child = spawn(exe, [], { detached: true, stdio: 'ignore' });
+    child.unref();
+    setTimeout(refreshVoiceEnv, 2500);
+    res.json({ ok: true, launched: exe, message: '已启动 VoiceStudio 桌面工作台，稍等数秒自动连接 :3900' });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/voicestudio/install', async (_req, res) => {
+  try {
+    const isWin = process.platform === 'win32';
+    const scriptPath = isWin
+      ? path.join(REPO_ROOT, 'scripts', 'install_voicestudio.ps1')
+      : path.join(REPO_ROOT, 'scripts', 'install_voicestudio.sh');
+    if (!fs.existsSync(scriptPath)) {
+      return res.status(404).json({ ok: false, error: `安装脚本不存在: ${scriptPath}` });
+    }
+    if (isWin) {
+      const child = spawn(
+        'powershell.exe',
+        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
+        { detached: true, stdio: 'ignore' }
+      );
+      child.unref();
+      return res.json({
+        ok: true,
+        script: scriptPath,
+        message: '已触发 Windows 一键下载安装器（VoiceStudio v0.6.3，带 SHA256 校验），装完启动软件即自动接入 :3900！',
+      });
+    } else {
+      const child = spawn('bash', [scriptPath], { detached: true, stdio: 'ignore' });
+      child.unref();
+      return res.json({
+        ok: true,
+        script: scriptPath,
+        message: '已在后台启动 VoiceStudio v0.6.3 官方安装包下载与 SHA256 校验（保存至 .tools/voicestudio/）',
+      });
+    }
   } catch (e: any) {
     res.status(500).json({ ok: false, error: e.message });
   }

@@ -79,27 +79,50 @@ def detect_environment() -> Dict:
         except Exception:
             ref_profile = None
 
+    vs_status: Dict = {
+        "online": False,
+        "installed": False,
+        "api_url": os.environ.get("VOICESTUDIO_API_URL", "http://127.0.0.1:3900"),
+        "profile_count": 0,
+        "profiles": [],
+        "active_engine": None,
+        "executable_path": None,
+    }
+    try:
+        from voicestudio_client import get_status as get_vs_status
+
+        vs_status = get_vs_status(timeout=0.55)
+    except Exception:
+        pass
+
     indextts_url = os.environ.get("INDEXTTS_API_URL", "http://127.0.0.1:7860")
     indextts_online = False
     try:
         req = urllib.request.Request(indextts_url, method="GET")
-        with urllib.request.urlopen(req, timeout=1.0) as r:
+        with urllib.request.urlopen(req, timeout=0.6) as r:
             indextts_online = r.status < 500
     except Exception:
         pass
 
-    if local_clone_ready and local_ref_audio:
+    if vs_status.get("online"):
+        if local_clone_ready and local_ref_audio:
+            recommended = "local-clone"
+            reason = "VoiceStudio (:3900) 与本地 OpenVoice V2 均已就绪！可自由切换 646 语言克隆/声音设计或零显存 CPU 克隆。"
+        else:
+            recommended = "voicestudio"
+            reason = "检测到本地 VoiceStudio 工作台在线 (:3900)，可直接启用 646 语言克隆、声音设计与时间戳对齐配音！"
+    elif local_clone_ready and local_ref_audio:
         recommended = "local-clone"
         reason = "纯本地 OpenVoice V2 CPU 声音克隆已就绪，且已绑定你的专属原声——零费用、无需独显、永久免费无限克隆！"
     elif local_clone_ready:
         recommended = "edge"
-        reason = "本地 OpenVoice V2 克隆引擎已安装，在「我的品牌 → 专属声纹」拖入 10 秒原声即可免费开启克隆！"
+        reason = "本地 OpenVoice V2 克隆引擎已安装，在「我的品牌 → 专属声纹」拖入 10 秒原声即可免费开启克隆，或一键安装 VoiceStudio！"
     elif indextts_online:
         recommended = "indextts"
         reason = "检测到本地开源 IndexTTS GPU 服务在线，可零费用高保真声音克隆。"
     else:
         recommended = "edge"
-        reason = "零配置开箱即用 Edge-TTS 免费主播声库（自带毫秒词级时间戳，100% 免费出片）。"
+        reason = "零配置开箱即用 Edge-TTS 免费主播声库（自带毫秒词级时间戳，100% 免费出片）；可一键安装 VoiceStudio 解锁 646 语言克隆。"
 
     return {
         "gpu": gpu_info,
@@ -111,6 +134,18 @@ def detect_environment() -> Dict:
                 "ref_audio": local_ref_audio,
                 "ref_profile": ref_profile,
                 "label": "我的本地克隆声纹（OpenVoice V2 CPU · 永久免费）",
+            },
+            "voicestudio": {
+                "available": bool(vs_status.get("online")),
+                "installed": bool(vs_status.get("installed")),
+                "executable_path": vs_status.get("executable_path"),
+                "installer_path": vs_status.get("installer_path"),
+                "api_url": vs_status.get("api_url"),
+                "active_engine": vs_status.get("active_engine"),
+                "profile_count": vs_status.get("profile_count", 0),
+                "profiles": vs_status.get("profiles", []),
+                "license_notice": vs_status.get("license_notice"),
+                "label": "VoiceStudio 本地工作台（646语言克隆 / 声音设计 / 配音）",
             },
             "edge": {
                 "available": True,
@@ -231,6 +266,35 @@ def synthesize_indextts(
     return output_path, []
 
 
+def _rate_to_speed(rate: str) -> float:
+    m = re.match(r"^\s*([+-]?\d+(?:\.\d+)?)\s*%\s*$", str(rate or ""))
+    if not m:
+        return 1.0
+    return max(0.5, min(2.0, 1.0 + float(m.group(1)) / 100.0))
+
+
+def synthesize_voicestudio(
+    text: str,
+    output_path: str,
+    voice_id: Optional[str] = None,
+    rate: str = "+4%",
+    model: Optional[str] = None,
+) -> Tuple[str, List[Dict], Dict]:
+    from voicestudio_client import synthesize_speech as vs_synth
+
+    chosen_voice = voice_id or get_default_enrolled_voice("voicestudio") or "default"
+    chosen_model = model or os.environ.get("VOICESTUDIO_MODEL", "omnivoice")
+    return vs_synth(
+        text=text,
+        output_path=output_path,
+        voice_id=chosen_voice,
+        model=chosen_model,
+        speed=_rate_to_speed(rate),
+        language="zh",
+        with_timestamps=True,
+    )
+
+
 async def _edge_tts_async(text: str, output_path: str, voice: str, rate: str = "+4%") -> List[Dict]:
     import edge_tts
 
@@ -284,6 +348,8 @@ def speak_text(
     if chosen == "auto":
         if env["engines"]["local-clone"]["available"] and local_ref:
             chosen = "local-clone"
+        elif env["engines"]["voicestudio"]["available"]:
+            chosen = "voicestudio"
         elif env["engines"]["indextts"]["available"] and local_ref:
             chosen = "indextts"
         else:
@@ -306,6 +372,15 @@ def speak_text(
                 ref_audio=local_ref,
                 rate=rate,
                 tau=0.32,
+            )
+        elif chosen == "voicestudio":
+            if not env["engines"]["voicestudio"]["available"]:
+                raise RuntimeError("未检测到运行中的 VoiceStudio 本地服务 (:3900)，请先启动 VoiceStudio 或在品牌中心一键安装")
+            _, boundaries, clone_meta = synthesize_voicestudio(
+                clean_text,
+                raw_out,
+                voice_id=voice_id,
+                rate=rate,
             )
         elif chosen == "indextts":
             ref = local_ref or get_default_enrolled_voice("indextts")
@@ -839,7 +914,7 @@ def main():
     p_spk = sub.add_parser("speak", help="单段文本清洗+免费克隆/主播配音合成")
     p_spk.add_argument("--text", required=True)
     p_spk.add_argument("--output", required=True)
-    p_spk.add_argument("--engine", default="auto", choices=["auto", "local-clone", "indextts", "edge"])
+    p_spk.add_argument("--engine", default="auto", choices=["auto", "local-clone", "voicestudio", "indextts", "edge"])
     p_spk.add_argument("--voice-id", default=None)
     p_spk.add_argument("--ref-audio", default=None)
     p_spk.add_argument("--rate", default="+4%")
@@ -847,7 +922,7 @@ def main():
     p_batch = sub.add_parser("batch-storyboard", help="按分镜批量配音+毫秒词级字幕+8音素口型包络")
     p_batch.add_argument("--storyboard", required=True)
     p_batch.add_argument("--out-dir", required=True)
-    p_batch.add_argument("--engine", default="auto", choices=["auto", "local-clone", "indextts", "edge"])
+    p_batch.add_argument("--engine", default="auto", choices=["auto", "local-clone", "voicestudio", "indextts", "edge"])
     p_batch.add_argument("--voice-id", default=None)
     p_batch.add_argument("--ref-audio", default=None)
     p_batch.add_argument("--fps", type=int, default=60)

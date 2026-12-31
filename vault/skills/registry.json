@@ -166,5 +166,13 @@
     "origin": "douyin-distilled (派大鑫 Ep.43 我的VibeMotion动画工作流)",
     "summary": "开源标杆蒸馏→SRT真实语速驱动→实时监视器逐帧批注→一键复制结构化AI改稿指令→版本快照左右对比，配套 IP26 桌面演示舞台与 call-pip 通话悬浮主播窗",
     "tags": ["VibeMotion", "派大鑫", "逐帧批注", "AI改稿", "左右对比", "IP26"]
+  },
+  {
+    "id": "voicestudio-local-speech",
+    "name": "VoiceStudio v0.6.3 本地多语言克隆与声音设计工作台",
+    "category": "音频与声纹",
+    "origin": "github-integrated (debpalash/VoiceStudio · AGPL-3.0 侧车)",
+    "summary": "通过本地 http://127.0.0.1:3900 API 无缝对接 VoiceStudio：646 语言克隆、自然语言捏音色 (Voice Design)、时间戳对齐配音、视频配音与 ASR 转写；内置 Windows/Linux/macOS SHA256 校验一键安装器",
+    "tags": ["VoiceStudio", "646语言", "声音设计", "本地克隆", "免费开源"]
   }
 ]

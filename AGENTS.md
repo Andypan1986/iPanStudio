@@ -45,3 +45,4 @@
 - `[2026-12-23]` 初始化基线：启用 3D 卡通 AI 博主主形象（Pixar 轻写实质感），锁定 60fps 电影级弹簧缓动，默认双引擎配音（无独显用 CosyVoice v3.5 / Edge-TTS，独显兼容 IndexTTS 1.5 & 2.0）。
 - `[2026-12-23]` GitHub 开源标杆全景融合升级：对标 `Remotion Scenes` / `Video Shotcraft` / `MoneyPrinterTurbo` / `VideoLingo` / `AutoClip` / `pyJianYingDraft`，全面纳入 22 款爆款积木、6 大电影转场、10 款 DSP 零版权 SFX、4 款动感字幕（含 TikTok 弹跳与中英双语）、AI 一键配图 B-Roll、长视频爆款切片、剪映草稿导出与四平台发布文案包。
 - `[2026-12-28]` 守拙 Shouzhuo × 派大鑫 VibeMotion 深度融合升级：提取并实装 `ShouzhuoCursor` 物理鼠标引擎、新增 `IP25_InkCollageCard`（活版油墨剪纸拼贴）与 `IP26_VibeDesktopStage`（VibeMotion 桌面舞台）及 `call-pip` 通话悬浮主播窗、升级 14 款双层频段 SFX 引擎，并在精剪工作台落地「逐帧批注 + 一键复制 AI 改稿指令 + 快照左右对比」闭环。
+- `[2026-12-31]` VoiceStudio v0.6.3 本地侧车集成：通过零依赖桥接客户端 `voicestudio_client.py` 对接 `http://127.0.0.1:3900`（不拷贝 AGPL-3.0 源码进仓库；默认 OmniVoice 权重为 CC-BY-NC），打通 646 语言声音克隆、Voice Design 文字捏音色、ElevenLabs 兼容时间戳对齐配音与 ASR 转写，并内置带 SHA256 校验的跨平台一键安装脚本（`scripts/install_voicestudio.bat` / `.ps1` / `.sh`）。
